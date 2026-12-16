@@ -1,6 +1,7 @@
 # PRD com requisitos e critérios de aceite · ai-kit
 
-> Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega. Pode mudar na reconciliação (passo 4 da Fase 0).
+> Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega.
+> Revisado no passo 5 da Fase 0 com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18). Cada linha alterada cita o item que a mudou.
 
 **Hipótese de origem:** [Hipótese priorizada](01-hipotese-priorizada.md)
 
@@ -19,7 +20,8 @@ O produto tem três partes, definidas pelo Leo:
 ### Atende nesta versão
 - **Usuários:** um dev solo (o Leo) começando um produto novo a partir do template.
 - **Jornadas automatizadas:** o laço de entrega de uma mudança: intenção → spec → construção → portões → verificação → integração; a varredura de segurança agendada; a medição de cada mudança.
-- **Jornadas em roteiro** (artefato, template ou skill guiada, sem agente nem CI por trás): validar o problema; definir o produto; liberar; operar em produção; dependências e dívida técnica; conseguir usuários.
+- **Jornadas em roteiro** (artefato, template ou skill guiada, sem agente nem CI por trás): validar o problema; definir o produto; liberar; operar em produção; dependências e dívida técnica; conseguir usuários. Cada roteiro é escrito quando o primeiro produto chegar àquela jornada (C11).
+- **Modelos e ferramentas:** Claude Code como harness, com a assinatura Claude do Leo; Gemini pelo AGY (Antigravity CLI), com a assinatura Google dele, como verificador. Sem chave de API (C9, C15).
 - **Situações:** projeto novo, criado a partir do template, que cresce de zero a algumas dezenas de mudanças entregues.
 
 ### Fora de escopo (fica para depois)
@@ -27,6 +29,8 @@ O produto tem três partes, definidas pelo Leo:
 - Times (mais de um humano no mesmo repositório).
 - Adotar o ai-kit num projeto que já existe.
 - Etapa de design de interface automatizada (o Designer do brainstorm): entra como roteiro só quando o produto tiver UI.
+- Modelos abertos, outros harnesses e outros fornecedores: só antes de abrir o projeto para outros usuários (C8, C9).
+- Benchmark controlado com repetições por par modelo-harness (D5 completo): marco posterior (C6).
 
 ## Requisitos
 
@@ -38,16 +42,19 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 |---|---|---|
 | R1 | O caminho de uma mudança (quem age depois de quem) é fixo e está escrito em código ou configuração. Nenhum agente decide a ordem das etapas | Must |
 | R2 | Cada mudança tem um único agente escritor | Must |
-| R3 | O agente que verifica uma mudança nunca usa o mesmo modelo do agente que a escreveu | Must |
-| R4 | O verificador pode ser de outro fornecedor (por exemplo, Claude constrói e Gemini verifica) | Should |
+| R3 | Toda mudança é verificada depois do escritor por um agente de fora, de outro fornecedor (Gemini, se o escritor é Claude). Com a cota desse fornecedor esgotada, vale outro modelo do mesmo fornecedor do escritor; nunca o mesmo modelo. A verificação não pode ser desligada (C4, exceção a D3) | Must |
+| R4 | Cada mudança registra o modelo e o fornecedor do escritor e do verificador (C4) | Must |
 | R5 | Agentes não conversam entre si: cada etapa lê e escreve artefatos (issue, spec, ADR, PR, relatório), guardados numa pasta por mudança | Must |
 | R6 | Cada etapa tem critério de término explícito e um limite de tentativas; ao atingir o limite, a mudança para e vai ao humano | Must |
 | R7 | Cada agente recebe só os artefatos da sua etapa, não o histórico das anteriores | Must |
 | R8 | Portões determinísticos (build, testes, lint, segredos) rodam antes de qualquer verificação por LLM | Must |
 | R9 | Cada etapa declara o modelo que usa, e a governança recomenda o mais barato que dê conta da tarefa | Should |
 | R10 | A governança documenta quando um agente novo pode existir: contexto separado, permissões separadas, fornecedor separado ou paralelismo real | Should |
-| R11 | Tarefas longas usam arquivo de progresso, uma feature por vez | Should |
+| R11 | Tarefas longas usam arquivo de progresso, uma feature por vez; o estado crítico fica em arquivo, e a compactação é tardia, com limiar configurável onde o harness permitir (D4, C14) | Should |
 | R12 | Um problema de segurança encontrado por um agente é confirmado por outro, de preferência de outro fornecedor | Should |
+| R25 | Subagentes, papéis além de escritor e verificador, hooks no agente e revisões LLM extras ficam desligados por padrão; o projeto liga cada um com medição própria (D3, C5) | Must |
+| R26 | A instrução fixa é curta, com teto de linhas checado pelo CI do projeto; definições extras são carregadas sob demanda (D2, C13) | Must |
+| R27 | A governança traz como recomendação, não regra: o agente não envia nada para fora do repositório sem ação humana; o uso de IA é declarado sem trailer de ferramenta; sandbox por padrão (D1, C12) | Should |
 
 ### Parte 2 · Programa que gera o CI
 
@@ -62,14 +69,14 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 
 | ID | Requisito | Prioridade |
 |---|---|---|
-| R17 | Uma skill gera a governança específica do projeto (o que a governança reutilizável não cobre) | Must |
-| R18 | A skill gera também a configuração que o programa de R13 usa | Should |
+| R17 | Uma skill entrevista o dev e produz um rascunho da governança específica do projeto; nada entra no repositório sem revisão humana. Não há geração automática de `AGENTS.md` nem de skills por LLM (D6, C2) | Must |
+| R18 | A skill extrai do repositório os fatos verificáveis (linguagem, comandos de build, teste e lint) e gera com eles a configuração que o programa de R13 usa, para o dev confirmar (D7, C3) | Must |
 
 ### Medição e auditoria
 
 | ID | Requisito | Prioridade |
 |---|---|---|
-| R19 | As métricas M1 a M4 são registradas desde a primeira mudança, num lugar que acompanha o projeto (repositório ou CI), não na máquina de quem rodou | Must |
+| R19 | As métricas M1 a M4 são registradas desde a primeira mudança, no repositório, a partir do uso que cada chamada de modelo reporta, sem depender de transcrição local (C6, C7) | Must |
 | R20 | Um relatório de auditoria compara as métricas do projeto com a linha de base (rpf e oroboros) | Must |
 | R21 | Toda falha que chega à integração gera um postmortem sem culpa, cuja saída é uma mudança no sistema (teste, regra ou hook) | Should |
 
@@ -77,20 +84,21 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 
 | ID | Requisito | Prioridade |
 |---|---|---|
-| R22 | Há um roteiro para cada jornada fora do laço de entrega: validar o problema, definir, liberar, operar, dependências e dívida, conseguir usuários | Must |
-| R23 | Antes de construir uma mudança, existe um texto sobre o que vai ser construído (spec ou equivalente) | Must |
+| R22 | Há um roteiro para cada jornada fora do laço de entrega, escrito quando o produto chegar a ela; "definir o produto" aponta para a skill /sdlc (C11) | Should |
+| R23 | Antes de construir uma mudança, existe uma spec, e o humano a aprova; depois da aprovação, construção, portões, verificação e integração seguem sem ele (C16) | Must |
 
 ### Distribuição
 
 | ID | Requisito | Prioridade |
 |---|---|---|
 | R24 | O ai-kit é um repositório template: um projeto novo nasce dele pelo mecanismo de template do GitHub | Must |
+| R28 | O produto é desenvolvido em `template/` do Harkness, com nomes que nenhum harness descobre, e publicado por CI no repositório `ai-kit`; uma checagem de CI impede nome descobrível fora da raiz do Harkness (D8, C1) | Must |
 
 ## Restrições
 - **Acessibilidade:** não se aplica a interface (o ai-kit não tem UI). A documentação usa Markdown simples.
 - **Privacidade:** os registros de medição não guardam conteúdo de prompts nem segredos, só números e identificadores de mudança.
 - **Desempenho:** a governança não pode ser, ela mesma, a causa de custo alto: o custo dela entra em M1.
-- **Outras:** funciona para o Leo com as assinaturas e ferramentas que ele já usa (a detalhar no design técnico).
+- **Outras:** funciona com as assinaturas Claude e Google do Leo, sem chave de API; por isso nenhum agente roda no CI do GitHub, só o que é determinístico (C15). Detalhes no [design técnico](03-decisao-tecnica.md).
 
 ## Critérios de aceite
 
@@ -98,8 +106,8 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 |---|---|---|
 | CA1 | R1 | Ao ler a configuração do roteiro, a ordem das etapas está escrita lá; trocar a ordem exige mudar esse arquivo, não um prompt. |
 | CA2 | R2 | Ao inspecionar uma mudança entregue, todos os commits dela vêm de um único agente escritor. |
-| CA3 | R3 | Ao tentar configurar o verificador com o mesmo modelo do escritor, a configuração é rejeitada antes de rodar. |
-| CA4 | R4 | Ao configurar Claude como escritor e Gemini como verificador, uma mudança completa o laço. |
+| CA3 | R3 | Ao tentar configurar o verificador com o mesmo modelo do escritor, ou desligar a verificação, a configuração é rejeitada antes de rodar. Com Claude como escritor e Gemini como verificador, uma mudança completa o laço; com o Gemini indisponível por cota, a verificação usa outro modelo Claude e nunca o do escritor. |
+| CA4 | R4 | O registro de cada mudança entregue traz modelo e fornecedor do escritor e do verificador. |
 | CA5 | R5 | Ao fim de uma mudança, a pasta dela contém os artefatos de cada etapa, e nenhuma etapa recebeu mensagem direta de outra. |
 | CA6 | R6 | Ao atingir o limite de tentativas numa etapa, a mudança para e o humano é notificado; não há tentativa além do limite. |
 | CA7 | R7 | Ao iniciar uma etapa, o contexto entregue ao agente é a lista de artefatos dela, sem a transcrição das etapas anteriores. |
@@ -112,26 +120,29 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | CA14 | R14 | Ao abrir qualquer mudança, o CI gerado roda os portões. |
 | CA15 | R15 | No horário agendado, a varredura de segurança roda sem ação humana e publica um relatório. |
 | CA16 | R16, R19 | Depois de uma mudança integrada, as métricas M1, M3 e M4 dela estão registradas no repositório ou no CI, e M2 pode ser calculada a partir delas. |
-| CA17 | R17 | Ao rodar a skill num projeto novo, ela produz os arquivos de governança específica. |
-| CA18 | R18 | A configuração produzida pela skill é aceita pelo programa de R13 sem edição manual. |
+| CA17 | R17 | Ao rodar a skill num projeto novo, ela faz as perguntas, produz um rascunho e não grava a versão final antes de o dev aprovar. |
+| CA18 | R18 | Num repositório com comandos de build e teste, a skill os detecta, e a configuração produzida é aceita pelo programa de R13 sem edição manual depois da confirmação do dev. |
 | CA19 | R20 | Ao pedir o relatório de auditoria, ele mostra cada métrica do projeto ao lado da linha de base. |
 | CA20 | R21 | Para cada falha que chegou à integração, existe um postmortem ligado a uma mudança de sistema. |
-| CA21 | R22 | Existe um roteiro para cada uma das seis jornadas listadas. |
-| CA22 | R23 | Nenhuma mudança é construída sem um artefato de spec na pasta dela. |
+| CA21 | R22 | Quando o produto chega a uma jornada fora do laço, existe um roteiro para ela. |
+| CA22 | R23 | Nenhuma mudança é construída sem uma spec aprovada pelo humano na pasta dela. |
 | CA23 | R24 | Ao criar um repositório pelo "Use this template", o projeto novo roda o laço de entrega numa primeira mudança sem copiar nada à mão. |
+| CA24 | R25 | Num projeto recém-criado, nenhum subagente, hook de agente ou papel extra está ligado. |
+| CA25 | R26 | O CI do projeto falha se a instrução fixa passar do teto de linhas. |
+| CA26 | R27 | O documento de governança traz as três recomendações de D1, marcadas como recomendação. |
+| CA27 | R28 | Um PR no Harkness que crie `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/`, `.agents/`, `.gemini/` ou `SKILL.md` fora da raiz falha no CI; o repositório `ai-kit` publicado tem esses nomes nos lugares finais. |
 
 ## Experiência
-- **Fluxo:** humano escreve a intenção → spec → construção → portões → verificação → integração. Estados de exceção abaixo.
+- **Fluxo:** humano escreve a intenção → spec → **humano aprova a spec** → construção → portões → verificação → integração. Estados de exceção abaixo.
 - **Estados de erro:**
   - portões falham: a mudança volta ao escritor, contando uma tentativa;
   - verificação reprova: volta ao escritor com o relatório, contando uma tentativa;
   - limite de tentativas: para e notifica o humano (R6);
   - cota do fornecedor esgotada: a mudança espera, e a espera não conta como tentativa;
-  - spec ausente ou ambígua: a construção não começa e o humano é chamado (R23).
+  - spec ausente, ambígua ou não aprovada: a construção não começa e o humano é chamado (R23).
 
 ## Questões em aberto
-- A skill de R17 gera a governança sozinha ou entrevista o dev e pede revisão? O brainstorm diz só "gere".
-- Perguntas do brainstorm que pertencem ao design técnico (fase 3): spec-driven development, Git Flow, subagentes, hooks, modo headless, elephant-goldfish-model, agente "inicializador".
+- Resolvidas na reconciliação e no [design técnico](03-decisao-tecnica.md): a skill entrevista (C2); subagentes e hooks desligados por padrão (R25); spec-driven, Git Flow, modo headless, elephant-goldfish-model e agente inicializador estão respondidos no design técnico.
 
 ## Aprovação
 - **Data e quem aprovou:** 2026-12-16, Leo (cartão de decisão no projeto Harkness)

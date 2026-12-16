@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** fases 1 e 2 concluídas; o dossiê para aqui até a reconciliação (passo 4 da Fase 0)
-**Progresso:** 1 ✅ → 2 ✅ → 3 ⬜ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** reconciliação do PRD com a pesquisa e com D1–D8 (passo 4 da Fase 0); depois, design técnico no passo 5.
+**Fase atual:** 3. Design técnico — gate (aprovação do Leo)
+**Progresso:** 1 ✅ → 2 ✅ → 3 🔵 → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
+**Próximo passo:** Leo aprova o [design técnico](03-decisao-tecnica.md); depois, a fase 4 começa pelo marco M1 do [roadmap](../../roadmap.md) (spikes).
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -21,9 +21,12 @@
 | 2026-12-16 | 2 | Recorte do MVP: automatizar o laço de entrega; as outras jornadas vêm como roteiro | Leo |
 | 2026-12-16 | 2 | Metas do plano de medição propostas pelo Claude, a pedido do Leo | Leo |
 | 2026-12-16 | 2 | Gate da fase 2: PRD e plano de medição aprovados | Leo |
+| 2026-12-16 | 2 | PRD revisado com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18) | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção.
+- Spike S1: o AGY pode não rodar sem terminal; se falhar, o verificador do MVP muda.
+- Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos
 | Data | De → para | Motivo |
