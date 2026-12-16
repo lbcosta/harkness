@@ -186,3 +186,45 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 - **C4 sem reversão:** M3 e M4 continuam sendo medidos, mas não decidem mais se o verificador fica; servem só para ajustar como ele trabalha.
 - **Exceção de cota do C4:** cada mudança registra o modelo e o fornecedor do verificador, para que o relatório de auditoria compare M3 e M4 entre verificação por outro fornecedor e pelo mesmo.
 - **C15 com assinaturas:** M1 continua em dólar a preço de lista, calculado a partir dos tokens que cada chamada reporta (é a mesma base da linha de base do rpf, que também usava assinatura); o consumo de cota fica registrado ao lado. (Ajustado no passo 5: a primeira redação dizia "em tokens, não em dólar", o que tiraria M1 da base da linha de base.) Agente rodando no CI do GitHub precisaria de chave de API, então o CI gerado roda só o que é determinístico, e as etapas com agente (incluindo a parte de agente da varredura de R15) rodam fora dele.
+
+---
+
+## Passo 6: comparativo com o workflow do ai-kit-legacy (C19–C39)
+
+> Passo 6 da Fase 0, acrescentado em 2026-12-16. Origem: `lbcosta/harkness-research`, `research/03-comparativo-workflow-legacy/comparativo.md` (PR 7 daquele repositório), que compara o documento oficial do workflow do ai-kit-legacy (v1.0) com o estado do Harkness depois do passo 5. Cada item abaixo é uma ideia do comparativo (IDE-01 a IDE-21, na mesma ordem), já **decidida pelo Leo em 2026-12-16**, um cartão por ideia. A justificativa completa de cada uma está no comparativo.
+>
+> Como no passo 5, o próximo passo aplica as decisões ao PRD, ao design técnico, às ADRs e ao roadmap, com o Leo, pela skill /sdlc (retorno do dossiê do ai-kit às fases 2 e 3). Nada disso foi feito ainda.
+
+### Decisões
+
+| # | Ideia do comparativo | Decisão do Leo | Reabre |
+|---|---|---|---|
+| C19 | IDE-01. Escalonamento por caminho: o `kit/`, o `rota.toml` e os prompts ficam no repositório que o escritor edita, e a mudança integra sem o humano | **Adaptar.** Antes do merge, o `kit` para e chama o Leo quando a mudança toca a governança e o laço (`AGENTS.md`, `CLAUDE.md`, `.claude/`, configuração de rota e do projeto, `kit/`), workflows de CI ou manifestos de dependência. Outras categorias (auth, pagamentos, dados pessoais) entram pelo mesmo mecanismo quando o produto as tiver | ADR 0006, R23 (C16) |
+| C20 | IDE-02. Verificação pelo reserva do mesmo fornecedor | **Adaptar.** O reserva verifica, mas o merge espera a conferência do Gemini quando a cota voltar; passado um prazo configurável, o Leo decide | Exceção de cota da ADR 0002, R3 (C4) |
+| C21 | IDE-03. Isolamento do laço | **Adaptar.** No laço do `kit`, isolamento mínimo é padrão: sandbox nativo do Claude Code, ferramentas permitidas por etapa, verificador sem escrita, nenhum agente com push ou merge (o `kit` faz). No uso interativo, D1 continua recomendação | D1, R27 (C12) |
+| C22 | IDE-04. Agentes no Actions com runner self-hosted | **Manter o `kit` e corrigir o registro.** A alternativa C do design técnico foi descartada por "exige chave de API", mas o legacy rodou agentes no Actions com a assinatura, num runner self-hosted. O motivo correto é o custo de operação e a evidência de que as rotas do legacy quase não rodaram. A mesma imprecisão está na consequência de C15 acima ("Agente rodando no CI do GitHub precisaria de chave de API"), que vale só para o runner hospedado | Texto do design técnico, não a ADR 0007 |
+| C23 | IDE-05. Escada de autonomia (humano aprova o merge até haver dados) | **Descartada.** C19 cobre o risco maior | Nada |
+| C24 | IDE-06. Gemini escreve a spec | **Descartada por ora.** O Claude continua escrevendo a spec; reavaliar depois do M2 com a métrica de C29 | Nada |
+| C25 | IDE-07. Revisão a frio da spec por outra família | **Adiada** até os postmortems mostrarem falhas de spec (contáveis por C31) | Nada |
+| C26 | IDE-08. Armadilhas do modo headless | **Adotada** no roteiro dos spikes S1 e S2: negações do `agy` só no stderr com saída 0; sessão do Claude parada por hook também sai com 0 (conferir `permission_denials` e `terminal_reason`); uso real só no evento final; sem `--bare`; memória automática desligada. Registrar também que o `agy -p` rodou sem terminal no runner do legacy em dezembro de 2026 | Nada |
+| C27 | IDE-09. Limite de turnos e de tempo por etapa | **Adotada.** Valores iniciais: escritor 60 turnos e 60 minutos; verificador 30 turnos e 30 minutos; spec 20 turnos e 30 minutos. O Leo pediu limites menores que os do legacy (escritor 60 e 90, verificador 30 e 45); os turnos ficaram iguais porque, no rpf, o tester sozinho chegou a 53–59 turnos numa execução, e o escritor do ai-kit faz o trabalho de tester e programmer. Revistos no primeiro bloco de 10 PRs | Nada (detalha R6) |
+| C28 | IDE-10. Teto de custo por mudança | **Adaptar.** Teto em dólar a preço de lista, somado pelo `kit`; ao atingir, a mudança para (R6). Valor inicial é suposição, revisto no primeiro bloco de 10 PRs | Nada (detalha R6 e M1) |
+| C29 | IDE-11. Cota no plano de medição | **Adotada:** horas bloqueadas por cota viram métrica; a entrada do Gemini conta sem desconto de cache (depende de S1 mostrar que o AGY reporta tokens) | Nada |
+| C30 | IDE-12. Escada de intervenção | **Adotada** no template de postmortem: trava determinística, depois template de papel ou artefato, depois skill, por último linha no `AGENTS.md` | Nada (detalha R21) |
+| C31 | IDE-13. Taxonomia de achados | **Adotada:** 5 a 7 códigos fixos para cada achado do verificador | Nada (detalha R5 e M3) |
+| C32 | IDE-14. Testes negativos | **Adotada:** um script prova que as travas barram (no M2: CA3, CA6, CA8, CA22), crescendo a cada marco | Nada |
+| C33 | IDE-15. Aviso ao humano | **Adaptar:** quando a mudança para, o `kit` abre uma issue no GitHub com o motivo e até três trechos do diff. Sem relatório diário | Nada (detalha R6) |
+| C34 | IDE-16. Verificador e injeção | **Adotada:** o verificador trata spec, diff e saídas como dados; tentativa de conduzi-lo vira achado de segurança que para a mudança | Nada |
+| C35 | IDE-17. Risco dos termos do Claude em uso automático | **Não registrar** (contra a recomendação) | Nada |
+| C36 | IDE-18. Gatilhos para recursos desligados | **Adaptar:** gatilho de entrada e de saída escrito para cada recurso desligado por padrão | Nada (detalha R25) |
+| C37 | IDE-19. O que o template do GitHub não copia | **Adotada:** listar no design técnico (regras de branch, rótulos, segredos, permissões) e decidir o que o projeto novo precisa para cumprir CA23 | Nada |
+| C38 | IDE-20. Idioma do ai-kit | **O ai-kit escreve em inglês, decidido agora** (contra a recomendação de decidir antes do M3). O Harkness continua em português | Nomes em português do design técnico (`rota.toml`, `mudancas/`, `intencao.md`, `aprovacao.md`, `portoes.md`, `verificacao-N.md`, `metricas.json`, `governanca/`) e comandos do `kit` (`nova`, `avancar`, `aprovar`, `gerar-ci`, `relatorio`) |
+| C39 | IDE-21. Tamanho do diff | **Adaptar:** portão com valor configurável, no M4 | Nada (acrescenta a R8) |
+
+### Consequências a tratar no próximo passo
+
+- **ADRs novas** (a regra do Harkness proíbe editar a decisão de ADR aceita): parada por caminho antes do merge (C19, complementa a 0006); merge com verificação do reserva espera o Gemini (C20, muda a exceção de cota da 0002); isolamento mínimo do laço (C21, exceção a D1); ai-kit em inglês (C38).
+- **PRD:** novo requisito Must para C19; R3 com a espera de C20; R27 separa o laço (regra) do uso interativo (recomendação) por C21; R6 ganha limite de turnos, tempo, custo e o meio de aviso (C27, C28, C33); R21 com a escada (C30); R5 e M3 com a taxonomia (C31); R25 com os gatilhos (C36); requisito de idioma (C38); R8 ganha o portão de diff no M4 (C39). Critérios de aceite para cada um, e um critério para o script de testes negativos (C32).
+- **Plano de medição:** horas bloqueadas por cota e a convenção do Gemini (C29).
+- **Design técnico:** motivo da alternativa C (C22); roteiro dos spikes (C26); lista do que o template não copia (C37); nomes em inglês (C38); quem faz push e merge (C21).
+- **Roadmap:** C26 no M1; C19–C21, C27, C28, C31–C34 e C29 no M2; C37 e C38 no M3; C30, C36 e C39 no M4.
