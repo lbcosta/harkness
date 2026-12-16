@@ -1,6 +1,6 @@
 # PRD com requisitos e critérios de aceite · ai-kit
 
-> Rascunho de 2026-12-16 para o gate da fase 2. Recorte do MVP escolhido pelo Leo: automatizar o laço de entrega (opção A do cartão).
+> Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega. Pode mudar na reconciliação (passo 4 da Fase 0).
 
 **Hipótese de origem:** [Hipótese priorizada](01-hipotese-priorizada.md)
 
@@ -134,4 +134,4 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 - Perguntas do brainstorm que pertencem ao design técnico (fase 3): spec-driven development, Git Flow, subagentes, hooks, modo headless, elephant-goldfish-model, agente "inicializador".
 
 ## Aprovação
-- **Data e quem aprovou:** a definir
+- **Data e quem aprovou:** 2026-12-16, Leo (cartão de decisão no projeto Harkness)

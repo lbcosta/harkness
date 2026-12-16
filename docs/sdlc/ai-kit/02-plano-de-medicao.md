@@ -1,6 +1,6 @@
 # Plano de medição com meta e prazo · ai-kit
 
-> Rascunho de 2026-12-16. Metas propostas pelo Claude a pedido do Leo, para o gate da fase 2.
+> Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Metas propostas pelo Claude a pedido dele.
 > Linha de base escolhida pelo Leo: `rpf-project` e `oroboros-student-hub` ([hipótese](01-hipotese-priorizada.md#hipótese)).
 
 ## O que se compara
