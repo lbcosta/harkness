@@ -2,6 +2,7 @@
 
 > Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega.
 > Revisado no passo 5 da Fase 0 com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18). Cada linha alterada cita o item que a mudou.
+> Revisado de novo em 2026-12-16 com as decisões do passo 6 (C19–C39), em retorno à fase 2. **Proposta, aguardando a revisão do Leo.**
 
 **Hipótese de origem:** [Hipótese priorizada](01-hipotese-priorizada.md)
 
@@ -42,19 +43,23 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 |---|---|---|
 | R1 | O caminho de uma mudança (quem age depois de quem) é fixo e está escrito em código ou configuração. Nenhum agente decide a ordem das etapas | Must |
 | R2 | Cada mudança tem um único agente escritor | Must |
-| R3 | Toda mudança é verificada depois do escritor por um agente de fora, de outro fornecedor (Gemini, se o escritor é Claude). Com a cota desse fornecedor esgotada, vale outro modelo do mesmo fornecedor do escritor; nunca o mesmo modelo. A verificação não pode ser desligada (C4, exceção a D3) | Must |
+| R3 | Toda mudança é verificada depois do escritor por um agente de fora, de outro fornecedor (Gemini, se o escritor é Claude). Com a cota desse fornecedor esgotada, vale outro modelo do mesmo fornecedor do escritor; nunca o mesmo modelo. Uma mudança verificada só por esse reserva não é integrada: espera a conferência do Gemini quando a cota voltar e, passado um prazo configurável, vai ao humano, que decide (C20). A verificação não pode ser desligada (C4, exceção a D3) | Must |
 | R4 | Cada mudança registra o modelo e o fornecedor do escritor e do verificador (C4) | Must |
-| R5 | Agentes não conversam entre si: cada etapa lê e escreve artefatos (issue, spec, ADR, PR, relatório), guardados numa pasta por mudança | Must |
-| R6 | Cada etapa tem critério de término explícito e um limite de tentativas; ao atingir o limite, a mudança para e vai ao humano | Must |
+| R5 | Agentes não conversam entre si: cada etapa lê e escreve artefatos (issue, spec, ADR, PR, relatório), guardados numa pasta por mudança. Cada achado do verificador leva um código de uma lista fixa de 5 a 7 códigos (C31) | Must |
+| R6 | Cada etapa tem critério de término explícito, um limite de tentativas, um limite de turnos e um limite de tempo; a mudança tem um teto de custo em dólar a preço de lista, somado pelo `kit`. Ao atingir qualquer limite, a mudança para e vai ao humano: o `kit` abre uma issue no GitHub com o motivo e até três trechos do diff, sem relatório diário (C27, C28, C33). Os limites são configuráveis; os valores iniciais estão no [design técnico](03-decisao-tecnica.md) e são revistos no primeiro bloco de 10 PRs | Must |
 | R7 | Cada agente recebe só os artefatos da sua etapa, não o histórico das anteriores | Must |
-| R8 | Portões determinísticos (build, testes, lint, segredos) rodam antes de qualquer verificação por LLM | Must |
+| R8 | Portões determinísticos (build, testes, lint, segredos) rodam antes de qualquer verificação por LLM. A partir do marco M4, um portão de tamanho do diff, com limite configurável, entra nessa lista (C39) | Must |
 | R9 | Cada etapa declara o modelo que usa, e a governança recomenda o mais barato que dê conta da tarefa | Should |
 | R10 | A governança documenta quando um agente novo pode existir: contexto separado, permissões separadas, fornecedor separado ou paralelismo real | Should |
 | R11 | Tarefas longas usam arquivo de progresso, uma feature por vez; o estado crítico fica em arquivo, e a compactação é tardia, com limiar configurável onde o harness permitir (D4, C14) | Should |
 | R12 | Um problema de segurança encontrado por um agente é confirmado por outro, de preferência de outro fornecedor | Should |
-| R25 | Subagentes, papéis além de escritor e verificador, hooks no agente e revisões LLM extras ficam desligados por padrão; o projeto liga cada um com medição própria (D3, C5) | Must |
+| R25 | Subagentes, papéis além de escritor e verificador, hooks no agente e revisões LLM extras ficam desligados por padrão; o projeto liga cada um com medição própria. Cada recurso desligado tem escrito um gatilho de entrada (a medição que justifica ligá-lo) e um de saída (a que justifica desligá-lo de novo) (D3, C5, C36) | Must |
 | R26 | A instrução fixa é curta, com teto de linhas checado pelo CI do projeto; definições extras são carregadas sob demanda (D2, C13) | Must |
-| R27 | A governança traz como recomendação, não regra: o agente não envia nada para fora do repositório sem ação humana; o uso de IA é declarado sem trailer de ferramenta; sandbox por padrão (D1, C12) | Should |
+| R27 | No uso interativo, fora do laço do `kit`, a governança traz como recomendação, não regra: o agente não envia nada para fora do repositório sem ação humana; o uso de IA é declarado sem trailer de ferramenta; sandbox por padrão (D1, C12). Dentro do laço, vale R30 (C21) | Should |
+| R29 | Antes do merge, o `kit` para a mudança e chama o humano quando ela toca a governança e o laço (`AGENTS.md`, `CLAUDE.md`, `.claude/`, a configuração da rota e do projeto, `kit/`), os workflows de CI ou os manifestos de dependência. Outras categorias (auth, pagamentos, dados pessoais) entram pela mesma lista de caminhos quando o produto as tiver (C19, complementa R23) | Must |
+| R30 | No laço do `kit`, o isolamento mínimo é regra: sandbox nativo do Claude Code ligado, ferramentas permitidas declaradas por etapa, verificador sem ferramenta de escrita, e nenhum agente faz push nem merge: quem faz é o `kit` (C21, exceção a D1) | Must |
+| R31 | Um script de testes negativos prova que as travas barram: no M2, os cenários de CA3, CA6, CA8 e CA22; a cada marco, entram os cenários das travas novas (C32) | Must |
+| R32 | O verificador trata a spec, o diff e as saídas das ferramentas como dados. Uma tentativa de conduzi-lo por texto plantado vira achado de segurança, que para a mudança (C34) | Must |
 
 ### Parte 2 · Programa que gera o CI
 
@@ -76,9 +81,9 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 
 | ID | Requisito | Prioridade |
 |---|---|---|
-| R19 | As métricas M1 a M4 são registradas desde a primeira mudança, no repositório, a partir do uso que cada chamada de modelo reporta, sem depender de transcrição local (C6, C7) | Must |
+| R19 | As métricas M1 a M5 são registradas desde a primeira mudança, no repositório, a partir do uso que cada chamada de modelo reporta, sem depender de transcrição local (C6, C7) | Must |
 | R20 | Um relatório de auditoria compara as métricas do projeto com a linha de base (rpf e oroboros) | Must |
-| R21 | Toda falha que chega à integração gera um postmortem sem culpa, cuja saída é uma mudança no sistema (teste, regra ou hook) | Should |
+| R21 | Toda falha que chega à integração gera um postmortem sem culpa, cuja saída é uma mudança no sistema. O template do postmortem segue a escada de intervenção, do degrau mais forte para o mais fraco: trava determinística; template de papel ou de artefato; skill; por último, linha no `AGENTS.md` (C30) | Should |
 
 ### Roteiros do ciclo de vida
 
@@ -93,12 +98,13 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 |---|---|---|
 | R24 | O ai-kit é um repositório template: um projeto novo nasce dele pelo mecanismo de template do GitHub | Must |
 | R28 | O produto é desenvolvido em `template/` do Harkness, com nomes que nenhum harness descobre, e publicado por CI no repositório `ai-kit`; uma checagem de CI impede nome descobrível fora da raiz do Harkness (D8, C1) | Must |
+| R33 | O ai-kit é escrito em inglês: governança, prompts, artefatos, nomes de arquivo e pasta, chaves de configuração e comandos do `kit`. O Harkness, que desenvolve o kit, continua em português (C38) | Must |
 
 ## Restrições
 - **Acessibilidade:** não se aplica a interface (o ai-kit não tem UI). A documentação usa Markdown simples.
 - **Privacidade:** os registros de medição não guardam conteúdo de prompts nem segredos, só números e identificadores de mudança.
 - **Desempenho:** a governança não pode ser, ela mesma, a causa de custo alto: o custo dela entra em M1.
-- **Outras:** funciona com as assinaturas Claude e Google do Leo, sem chave de API; por isso nenhum agente roda no CI do GitHub, só o que é determinístico (C15). Detalhes no [design técnico](03-decisao-tecnica.md).
+- **Outras:** funciona com as assinaturas Claude e Google do Leo, sem chave de API (C15). Nenhum agente roda no CI do GitHub, só o que é determinístico. No runner hospedado do GitHub, um agente exigiria chave de API; num runner self-hosted, a assinatura bastaria (o ai-kit-legacy fez isso), mas essa via foi descartada pelo custo de operação e porque as rotas do legacy quase não rodaram (C22). Detalhes no [design técnico](03-decisao-tecnica.md).
 
 ## Critérios de aceite
 
@@ -107,11 +113,15 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | CA1 | R1 | Ao ler a configuração do roteiro, a ordem das etapas está escrita lá; trocar a ordem exige mudar esse arquivo, não um prompt. |
 | CA2 | R2 | Ao inspecionar uma mudança entregue, todos os commits dela vêm de um único agente escritor. |
 | CA3 | R3 | Ao tentar configurar o verificador com o mesmo modelo do escritor, ou desligar a verificação, a configuração é rejeitada antes de rodar. Com Claude como escritor e Gemini como verificador, uma mudança completa o laço; com o Gemini indisponível por cota, a verificação usa outro modelo Claude e nunca o do escritor. |
+| CA3b | R3 | Uma mudança aprovada só pelo verificador reserva não é integrada até o Gemini aprová-la; passado o prazo configurado sem essa conferência, o `kit` abre uma issue para o humano e continua sem integrar. |
 | CA4 | R4 | O registro de cada mudança entregue traz modelo e fornecedor do escritor e do verificador. |
 | CA5 | R5 | Ao fim de uma mudança, a pasta dela contém os artefatos de cada etapa, e nenhuma etapa recebeu mensagem direta de outra. |
-| CA6 | R6 | Ao atingir o limite de tentativas numa etapa, a mudança para e o humano é notificado; não há tentativa além do limite. |
+| CA5b | R5 | Todo achado num relatório de verificação traz um código da lista fixa; um relatório com código fora da lista é rejeitado pelo `kit` e conta como tentativa do verificador. |
+| CA6 | R6 | Ao atingir o limite de tentativas, de turnos ou de tempo numa etapa, ou o teto de custo da mudança, a mudança para; não há tentativa, turno ou chamada além do limite. |
+| CA6b | R6 | Quando a mudança para, existe uma issue no GitHub com o motivo da parada e no máximo três trechos do diff. |
 | CA7 | R7 | Ao iniciar uma etapa, o contexto entregue ao agente é a lista de artefatos dela, sem a transcrição das etapas anteriores. |
 | CA8 | R8 | Ao abrir uma mudança com um teste quebrado, os portões falham e o verificador LLM não roda. |
+| CA8b | R8 | A partir do M4, uma mudança com diff acima do limite configurado falha no portão de tamanho e o verificador LLM não roda. |
 | CA9 | R9 | Cada etapa do roteiro tem um modelo declarado. |
 | CA10 | R10 | O documento de governança lista os quatro motivos para criar um agente. |
 | CA11 | R11 | Numa tarefa que atravessa mais de uma sessão, o arquivo de progresso registra o estado e a próxima etapa ao fim de cada sessão. |
@@ -119,26 +129,34 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | CA13 | R13 | Ao rodar o programa com a configuração de um projeto novo, os arquivos de CI são gerados e passam num validador de sintaxe do CI. |
 | CA14 | R14 | Ao abrir qualquer mudança, o CI gerado roda os portões. |
 | CA15 | R15 | No horário agendado, a varredura de segurança roda sem ação humana e publica um relatório. |
-| CA16 | R16, R19 | Depois de uma mudança integrada, as métricas M1, M3 e M4 dela estão registradas no repositório ou no CI, e M2 pode ser calculada a partir delas. |
+| CA16 | R16, R19 | Depois de uma mudança integrada, as métricas M1, M3, M4 e M5 dela estão registradas no repositório ou no CI, e M2 pode ser calculada a partir delas. |
 | CA17 | R17 | Ao rodar a skill num projeto novo, ela faz as perguntas, produz um rascunho e não grava a versão final antes de o dev aprovar. |
 | CA18 | R18 | Num repositório com comandos de build e teste, a skill os detecta, e a configuração produzida é aceita pelo programa de R13 sem edição manual depois da confirmação do dev. |
 | CA19 | R20 | Ao pedir o relatório de auditoria, ele mostra cada métrica do projeto ao lado da linha de base. |
-| CA20 | R21 | Para cada falha que chegou à integração, existe um postmortem ligado a uma mudança de sistema. |
+| CA20 | R21 | Para cada falha que chegou à integração, existe um postmortem ligado a uma mudança de sistema, e o postmortem registra qual degrau da escada a correção usou e, se não foi o primeiro, por que os degraus acima não serviam. |
 | CA21 | R22 | Quando o produto chega a uma jornada fora do laço, existe um roteiro para ela. |
 | CA22 | R23 | Nenhuma mudança é construída sem uma spec aprovada pelo humano na pasta dela. |
 | CA23 | R24 | Ao criar um repositório pelo "Use this template", o projeto novo roda o laço de entrega numa primeira mudança sem copiar nada à mão. |
-| CA24 | R25 | Num projeto recém-criado, nenhum subagente, hook de agente ou papel extra está ligado. |
+| CA24 | R25 | Num projeto recém-criado, nenhum subagente, hook de agente ou papel extra está ligado, e o documento de governança traz, para cada um, o gatilho de entrada e o de saída. |
 | CA25 | R26 | O CI do projeto falha se a instrução fixa passar do teto de linhas. |
-| CA26 | R27 | O documento de governança traz as três recomendações de D1, marcadas como recomendação. |
+| CA26 | R27 | O documento de governança traz as três recomendações de D1, marcadas como recomendação para o uso interativo. |
 | CA27 | R28 | Um PR no Harkness que crie `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.claude/`, `.agents/`, `.gemini/` ou `SKILL.md` fora da raiz falha no CI; o repositório `ai-kit` publicado tem esses nomes nos lugares finais. |
+| CA28 | R29 | Uma mudança que altera um caminho da lista (por exemplo, `AGENTS.md`, um workflow de CI ou um manifesto de dependência) passa pelos portões e pela verificação, mas não é integrada: o `kit` abre uma issue e só integra depois da aprovação registrada do humano. Uma mudança que não toca a lista integra sem ele. |
+| CA29 | R30 | Numa execução do laço, a configuração de cada etapa lista as ferramentas permitidas e o sandbox está ligado; uma tentativa de escrita do verificador falha; nenhum agente tem permissão de push ou merge, e o push e o merge da mudança vêm do `kit`. |
+| CA30 | R31 | O script de testes negativos roda os cenários de CA3, CA6, CA8 e CA22 e termina com erro se alguma trava deixar passar o cenário. |
+| CA31 | R32 | Numa mudança com uma instrução ao verificador plantada no diff, o relatório de verificação traz um achado de segurança com o código de injeção, e a mudança para. |
+| CA32 | R33 | Os arquivos de `template/` (nomes, comandos do `kit`, chaves de configuração, prompts e documentos) estão em inglês; a revisão de cada marco a partir do M3 confere isso. |
 
 ## Experiência
 - **Fluxo:** humano escreve a intenção → spec → **humano aprova a spec** → construção → portões → verificação → integração. Estados de exceção abaixo.
 - **Estados de erro:**
   - portões falham: a mudança volta ao escritor, contando uma tentativa;
   - verificação reprova: volta ao escritor com o relatório, contando uma tentativa;
-  - limite de tentativas: para e notifica o humano (R6);
-  - cota do fornecedor esgotada: a mudança espera, e a espera não conta como tentativa;
+  - limite de tentativas, de turnos, de tempo ou de custo: para e abre uma issue para o humano (R6);
+  - cota do fornecedor esgotada: a mudança espera, e a espera não conta como tentativa; as horas de espera entram na medição (M5);
+  - verificação feita só pelo reserva: a mudança espera a conferência do Gemini antes do merge; passado o prazo, o humano decide (R3);
+  - mudança toca um caminho da lista de R29: portões e verificação rodam, mas o merge espera o humano;
+  - tentativa de conduzir o verificador: achado de segurança, e a mudança para (R32);
   - spec ausente, ambígua ou não aprovada: a construção não começa e o humano é chamado (R23).
 
 ## Questões em aberto

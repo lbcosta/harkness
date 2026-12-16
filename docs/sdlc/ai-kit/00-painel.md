@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 4. Implementação — aguardando o fim da Fase 0 (merge do PR 1) e a escolha do produto do marco M2
-**Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** Leo escolhe o produto real do marco M2 e aprova o merge do PR 1; a fase 4 começa pelo marco M1 do [roadmap](../../roadmap.md) (spikes).
+**Fase atual:** 2. Definição do produto — retorno para aplicar C19–C39 (passo 6 da Fase 0)
+**Progresso:** 1 ✅ → 2 🔵 → 3 🔁 → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
+**Próximo passo:** Leo revisa o PRD e o plano de medição revisados (gate da fase 2); depois, design técnico (fase 3), ADRs e roadmap.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -25,10 +25,11 @@
 | 2026-12-16 | 2 | PRD revisado com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18) | Leo |
 
 ## Pendências e riscos aceitos
-- Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção.
+- Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
 - Spike S1: o AGY pode não rodar sem terminal; se falhar, o verificador do MVP muda.
 - Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos
 | Data | De → para | Motivo |
 |---|---|---|
+| 2026-12-16 | 4 → 2 e 3 | Aplicar as decisões C19–C39 da [reconciliação](../../fase-0/04-reconciliacao.md) (comparativo com o workflow do ai-kit-legacy) ao PRD, ao plano de medição e ao design técnico |
