@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 2. Definição do produto — passo 1
+**Fase atual:** 2. Definição do produto — passo 5 (gate)
 **Progresso:** 1 ✅ → 2 🔵 → 3 ⬜ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** o Leo escolhe o recorte do MVP e as metas do plano de medição.
+**Próximo passo:** o Leo aprova ou corrige o escopo, os requisitos e as metas (gate da fase 2).
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -18,9 +18,10 @@
 | 2026-12-16 | 1 | Primeiro usuário: dev solo (o Leo); times ficam para depois | Leo |
 | 2026-12-16 | 1 | Linha de base: rpf-project e oroboros-student-hub | Leo |
 | 2026-12-16 | 1 | Gate da fase 1: avançar para o PRD | Leo |
+| 2026-12-16 | 2 | Recorte do MVP: automatizar o laço de entrega; as outras jornadas vêm como roteiro | Leo |
+| 2026-12-16 | 2 | Metas do plano de medição propostas pelo Claude, a pedido do Leo | Leo |
 
 ## Pendências e riscos aceitos
-- Escopo do ciclo de vida inteiro: risco de inchar o MVP; o recorte é feito no PRD.
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção.
 
 ## Retornos
