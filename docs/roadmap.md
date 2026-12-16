@@ -28,4 +28,4 @@
 | Questão | Prazo |
 |---|---|
 | Qual produto real recebe a mudança de M2 e depois vira o produto de M5 | Antes de começar M2 |
-| Aprovação do design técnico (gate da fase 3 do /sdlc) | Fecha M0 |
+| Merge do PR 1 | Fecha M0 |

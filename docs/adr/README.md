@@ -10,5 +10,5 @@ Decisões de arquitetura do projeto de desenvolvimento do kit e do produto ai-ki
 | [0004](0004-claude-code-e-gemini-por-assinatura.md) | Claude Code e Gemini, por assinatura | aceito |
 | [0005](0005-provar-antes-de-adicionar.md) | Provar antes de adicionar | aceito |
 | [0006](0006-humano-aprova-a-spec.md) | O humano aprova a spec | aceito |
-| [0007](0007-programa-kit-orquestra-o-laco.md) | Um programa determinístico orquestra o laço | proposto |
+| [0007](0007-programa-kit-orquestra-o-laco.md) | Um programa determinístico orquestra o laço | aceito |
 | [0008](0008-checar-adrs-contra-regras.md) | Checar ADRs contra as regras em vigor | aceito |

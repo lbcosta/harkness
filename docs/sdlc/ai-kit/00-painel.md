@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 3. Design técnico — gate (aprovação do Leo)
-**Progresso:** 1 ✅ → 2 ✅ → 3 🔵 → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** Leo aprova o [design técnico](03-decisao-tecnica.md); depois, a fase 4 começa pelo marco M1 do [roadmap](../../roadmap.md) (spikes).
+**Fase atual:** 4. Implementação — aguardando o fim da Fase 0 (merge do PR 1) e a escolha do produto do marco M2
+**Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
+**Próximo passo:** Leo escolhe o produto real do marco M2 e aprova o merge do PR 1; a fase 4 começa pelo marco M1 do [roadmap](../../roadmap.md) (spikes).
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -21,6 +21,7 @@
 | 2026-12-16 | 2 | Recorte do MVP: automatizar o laço de entrega; as outras jornadas vêm como roteiro | Leo |
 | 2026-12-16 | 2 | Metas do plano de medição propostas pelo Claude, a pedido do Leo | Leo |
 | 2026-12-16 | 2 | Gate da fase 2: PRD e plano de medição aprovados | Leo |
+| 2026-12-16 | 3 | Gate da fase 3: programa `kit` conduz o laço (alternativa B do design técnico) | Leo |
 | 2026-12-16 | 2 | PRD revisado com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18) | Leo |
 
 ## Pendências e riscos aceitos

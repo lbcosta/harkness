@@ -3,7 +3,7 @@
 **Formato:** RFC completa
 **Gatilhos de RFC presentes:** mais de um sistema envolvido (Harkness, repositório `ai-kit`, projeto do usuário, Claude Code, AGY, GitHub Actions); decisão difícil de reverter (formato dos artefatos e das métricas, que os projetos herdam); mais de uma alternativa viável; incerteza técnica capaz de invalidar o plano (modo headless do AGY).
 
-> Passo 5 da Fase 0. **Proposta, aguardando o gate do Leo.** Parte do [PRD revisado](02-prd.md) e das decisões da [reconciliação](../../fase-0/04-reconciliacao.md).
+> Passo 5 da Fase 0. **Aprovada pelo Leo em 2026-12-16 (gate da fase 3).** Parte do [PRD revisado](02-prd.md) e das decisões da [reconciliação](../../fase-0/04-reconciliacao.md).
 
 ## Contexto
 
@@ -134,9 +134,9 @@ Nenhuma no MVP: não há projeto usando o ai-kit. Atualizar um projeto já criad
 
 ## Decisão
 
-- **Abordagem escolhida:** _proposta_: alternativa B, programa `kit` em Python com biblioteca padrão, com as três travas.
+- **Abordagem escolhida:** alternativa B, programa `kit` em Python com biblioteca padrão, com as três travas.
 - **Justificativa:** é a única que cumpre R1, R6, R7 e R19 por construção, sem gastar modelo para orquestrar. O risco de repetir o legado fica contido pelo teto de tamanho e pelo primeiro marco.
-- **Riscos aceitos (propostos):** o AGY pode não rodar sem terminal (S1); a evidência a favor de B é de lógica, não de uso; os tokens do Gemini podem não ser reportados, o que deixaria M1 parcial para a etapa de verificação.
+- **Riscos aceitos:** o AGY pode não rodar sem terminal (S1); a evidência a favor de B é de lógica, não de uso; os tokens do Gemini podem não ser reportados, o que deixaria M1 parcial para a etapa de verificação.
 - **Questões pendentes:** produto real do marco 2 (ver [roadmap](../../roadmap.md)).
 - **Revisores e comentários:** —
-- **Data e quem aprovou:** _pendente_
+- **Data e quem aprovou:** 2026-12-16, Leo (cartão de decisão no projeto Harkness)
