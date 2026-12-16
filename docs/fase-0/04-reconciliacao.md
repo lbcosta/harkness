@@ -189,11 +189,11 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 
 ---
 
-## Fase 0,5: comparativo com o workflow do ai-kit-legacy (C19–C39)
+## Passo 6: comparativo com o workflow do ai-kit-legacy (C19–C39)
 
-> Acrescentado em 2026-12-16. Origem: `lbcosta/harkness-research`, `research/03-comparativo-workflow-legacy/comparativo.md` (PR 7 daquele repositório), que compara o documento oficial do workflow do ai-kit-legacy (v1.0) com o estado do Harkness depois do passo 5. Cada item abaixo é uma ideia do comparativo (IDE-01 a IDE-21, na mesma ordem), já **decidida pelo Leo em 2026-12-16**, um cartão por ideia. A justificativa completa de cada uma está no comparativo.
+> Passo 6 da Fase 0, acrescentado em 2026-12-16. Origem: `lbcosta/harkness-research`, `research/03-comparativo-workflow-legacy/comparativo.md` (PR 7 daquele repositório), que compara o documento oficial do workflow do ai-kit-legacy (v1.0) com o estado do Harkness depois do passo 5. Cada item abaixo é uma ideia do comparativo (IDE-01 a IDE-21, na mesma ordem), já **decidida pelo Leo em 2026-12-16**, um cartão por ideia. A justificativa completa de cada uma está no comparativo.
 >
-> Como na Fase 0, o passo seguinte aplica as decisões ao PRD, ao design técnico, às ADRs e ao roadmap. Nada disso foi feito ainda.
+> Como no passo 5, o próximo passo aplica as decisões ao PRD, ao design técnico, às ADRs e ao roadmap, com o Leo, pela skill /sdlc (retorno do dossiê do ai-kit às fases 2 e 3). Nada disso foi feito ainda.
 
 ### Decisões
 
@@ -207,7 +207,7 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 | C24 | IDE-06. Gemini escreve a spec | **Descartada por ora.** O Claude continua escrevendo a spec; reavaliar depois do M2 com a métrica de C29 | Nada |
 | C25 | IDE-07. Revisão a frio da spec por outra família | **Adiada** até os postmortems mostrarem falhas de spec (contáveis por C31) | Nada |
 | C26 | IDE-08. Armadilhas do modo headless | **Adotada** no roteiro dos spikes S1 e S2: negações do `agy` só no stderr com saída 0; sessão do Claude parada por hook também sai com 0 (conferir `permission_denials` e `terminal_reason`); uso real só no evento final; sem `--bare`; memória automática desligada. Registrar também que o `agy -p` rodou sem terminal no runner do legacy em dezembro de 2026 | Nada |
-| C27 | IDE-09. Limite de turnos e de tempo por etapa | **Adotada, com valores menores que os do legacy** (60 turnos e 90 minutos no escritor; 30 e 45 no verificador). **Valores em aberto:** proposta da metade (escritor 30 turnos e 45 min; verificador 15 e 20; spec 20 e 30), esperando o Leo. Revistos no primeiro bloco de 10 PRs | Nada (detalha R6) |
+| C27 | IDE-09. Limite de turnos e de tempo por etapa | **Adotada.** Valores iniciais: escritor 60 turnos e 60 minutos; verificador 30 turnos e 30 minutos; spec 20 turnos e 30 minutos. O Leo pediu limites menores que os do legacy (escritor 60 e 90, verificador 30 e 45); os turnos ficaram iguais porque, no rpf, o tester sozinho chegou a 53–59 turnos numa execução, e o escritor do ai-kit faz o trabalho de tester e programmer. Revistos no primeiro bloco de 10 PRs | Nada (detalha R6) |
 | C28 | IDE-10. Teto de custo por mudança | **Adaptar.** Teto em dólar a preço de lista, somado pelo `kit`; ao atingir, a mudança para (R6). Valor inicial é suposição, revisto no primeiro bloco de 10 PRs | Nada (detalha R6 e M1) |
 | C29 | IDE-11. Cota no plano de medição | **Adotada:** horas bloqueadas por cota viram métrica; a entrada do Gemini conta sem desconto de cache (depende de S1 mostrar que o AGY reporta tokens) | Nada |
 | C30 | IDE-12. Escada de intervenção | **Adotada** no template de postmortem: trava determinística, depois template de papel ou artefato, depois skill, por último linha no `AGENTS.md` | Nada (detalha R21) |
