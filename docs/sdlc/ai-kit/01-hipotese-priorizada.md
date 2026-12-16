@@ -25,19 +25,19 @@ Duas forças puxam em sentidos opostos e fazem parte do mesmo problema:
 
 | Item | Evidência ou suposição | Fonte | Frequência / impacto |
 |---|---|---|---|
-| Manter o projeto crescendo sem perder o controle da IA é o que mais dá errado | Evidência (relato) | Leo, 2026-12-16 | a definir |
-| Forçar o controle custa caro: leitura desnecessária, erros nas tarefas, retrabalho | Evidência (relato) | Leo, 2026-12-16 | a definir (não há número de custo neste dossiê) |
-| "Sem portões fortes, você só quebra mais rápido. (É o que tem acontecido)" | Evidência (relato) | Leo, 2026-12-16 | a definir |
+| Manter o projeto crescendo sem perder o controle da IA é o que mais dá errado | Evidência (relato) | Leo, 2026-12-16 | não medido |
+| Forçar o controle custa caro: leitura desnecessária, erros nas tarefas, retrabalho | Evidência (relato) | Leo, 2026-12-16 | não medido; a linha de base da fase 2 traz os números do rpf |
+| "Sem portões fortes, você só quebra mais rápido. (É o que tem acontecido)" | Evidência (relato) | Leo, 2026-12-16 | não medido |
 | A IA amplifica a vazão e a instabilidade da entrega | Fonte externa citada pelo Leo (DORA), não conferida neste dossiê | brainstorm | — |
 | Os modos de falha de sistemas multiagente se dividem em design do sistema, desalinhamento entre agentes e verificação de tarefa; os mais comuns são repetir passos, desobedecer à spec e não saber parar | Fonte externa citada pelo Leo (MAST), não conferida neste dossiê | brainstorm | — |
 | Times teriam o mesmo problema | Suposição, fora do primeiro público | Leo, 2026-12-16 | — |
-| Cada projeto novo reconstrói a governança do zero | Suposição (implícita no pedido de um template reutilizável) | brainstorm | a confirmar |
+| Cada projeto novo reconstrói a governança do zero | Suposição (implícita no pedido de um template reutilizável) | brainstorm | não medido |
 
 ## Hipótese
 
 Se um projeto começar de um template com (1) uma governança de IA reutilizável, (2) um programa que gera os arquivos de CI e (3) uma skill que gera a governança específica do projeto, então **o projeto cresce sem que o custo por mudança entregue e a taxa de mudanças com falha cresçam junto**, para devs e times que delegam a execução a agentes de IA, porque cada agente recebe só o contexto e a permissão que precisa, segue um roteiro fixo com critério de término explícito, e tem seu trabalho conferido por portões determinísticos e por um verificador independente antes de chegar à entrega.
 
-**Resultado observável que sustentaria a hipótese** (proposta, a confirmar):
+**Resultado observável que sustentaria a hipótese** (as metas viram números no plano de medição da fase 2):
 
 - o custo em tokens por mudança entregue fica estável (ou cai) à medida que o projeto acumula mudanças, em vez de subir;
 - a taxa de mudanças que causam falha e a taxa de retrabalho (mudanças devolvidas pela verificação) ficam abaixo de uma meta;
@@ -99,9 +99,7 @@ Registradas aqui para não se perderem. Não fazem parte do problema e serão av
 
 ## Decisão
 
-Proposta para o gate (aguarda decisão do Leo):
-
-- **Opção recomendada:** avançar para a fase 2.
+- **Opção:** avançar para a fase 2.
 - **Benefício esperado:** o Leo para de reconstruir a governança a cada projeto, e um projeto novo começa com portões e medição desde o primeiro commit.
 - **Esforço aproximado:** alto. O escopo é o ciclo de vida inteiro e o produto tem três partes (governança reutilizável, gerador de CI, skill de governança específica).
 - **Incertezas:**
@@ -110,4 +108,4 @@ Proposta para o gate (aguarda decisão do Leo):
   - o escopo amplo pode atrasar o primeiro uso real.
 - **Outras prioridades consideradas:** a Fase 2 do Harkness (construir um produto com o ai-kit) depende deste item. Adiar o ai-kit adia a Fase 2.
 - **Justificativa:** o problema tem relato direto e repetido do usuário, que também é o primeiro usuário. A hipótese tem um resultado observável e uma linha de base escolhida. O que falta (metas, recorte do MVP) é trabalho da fase 2, não da descoberta.
-- **Data e quem decidiu:** a definir
+- **Data e quem decidiu:** 2026-12-16, Leo (cartão de decisão no projeto Harkness)

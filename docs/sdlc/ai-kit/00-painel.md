@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 1. Descoberta — passo 5 (gate)
-**Progresso:** 1 🔵 → 2 ⬜ → 3 ⬜ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** o Leo decide o gate da fase 1 (recomendação: avançar).
+**Fase atual:** 2. Definição do produto — passo 1
+**Progresso:** 1 ✅ → 2 🔵 → 3 ⬜ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
+**Próximo passo:** o Leo escolhe o recorte do MVP e as metas do plano de medição.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -17,6 +17,7 @@
 | 2026-12-16 | 1 | O ai-kit governa o ciclo de vida inteiro do produto | Leo |
 | 2026-12-16 | 1 | Primeiro usuário: dev solo (o Leo); times ficam para depois | Leo |
 | 2026-12-16 | 1 | Linha de base: rpf-project e oroboros-student-hub | Leo |
+| 2026-12-16 | 1 | Gate da fase 1: avançar para o PRD | Leo |
 
 ## Pendências e riscos aceitos
 - Escopo do ciclo de vida inteiro: risco de inchar o MVP; o recorte é feito no PRD.
