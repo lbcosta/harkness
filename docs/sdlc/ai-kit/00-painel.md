@@ -1,0 +1,34 @@
+# Painel · ai-kit (produto do Harkness)
+
+**Tipo:** produto novo
+**Fase atual:** 4. Implementação — aguardando o fim da Fase 0 (merge do PR 1) e a escolha do produto do marco M2
+**Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
+**Próximo passo:** Leo escolhe o produto real do marco M2 e aprova o merge do PR 1; a fase 4 começa pelo marco M1 do [roadmap](../../roadmap.md) (spikes).
+
+## Contexto deste dossiê
+- Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
+- O cruzamento com esses artefatos é o passo 4 (reconciliação), depois do PRD.
+- Neste passo, o ciclo vai até o PRD e o plano de medição (fases 1 e 2). As fases 3 a 7 entram na Fase 0 só como planejamento (passo 5).
+
+## Decisões
+| Data | Fase | Decisão | Quem decidiu |
+|---|---|---|---|
+| 2026-12-16 | — | Ciclo completo (produto novo); dossiê em `docs/sdlc/ai-kit/` do repositório `lbcosta/harkness` | Leo (plano da Fase 0) |
+| 2026-12-16 | 1 | O ai-kit governa o ciclo de vida inteiro do produto | Leo |
+| 2026-12-16 | 1 | Primeiro usuário: dev solo (o Leo); times ficam para depois | Leo |
+| 2026-12-16 | 1 | Linha de base: rpf-project e oroboros-student-hub | Leo |
+| 2026-12-16 | 1 | Gate da fase 1: avançar para o PRD | Leo |
+| 2026-12-16 | 2 | Recorte do MVP: automatizar o laço de entrega; as outras jornadas vêm como roteiro | Leo |
+| 2026-12-16 | 2 | Metas do plano de medição propostas pelo Claude, a pedido do Leo | Leo |
+| 2026-12-16 | 2 | Gate da fase 2: PRD e plano de medição aprovados | Leo |
+| 2026-12-16 | 3 | Gate da fase 3: programa `kit` conduz o laço (alternativa B do design técnico) | Leo |
+| 2026-12-16 | 2 | PRD revisado com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18) | Leo |
+
+## Pendências e riscos aceitos
+- Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção.
+- Spike S1: o AGY pode não rodar sem terminal; se falhar, o verificador do MVP muda.
+- Produto real para o marco M2 ainda não escolhido.
+
+## Retornos
+| Data | De → para | Motivo |
+|---|---|---|
