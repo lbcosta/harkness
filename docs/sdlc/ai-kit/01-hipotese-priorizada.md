@@ -1,10 +1,10 @@
 # Hipótese priorizada · ai-kit
 
-> Rascunho de 2026-12-16, a partir do brainstorm do Leo (mensagem de 2026-12-16 no projeto Harkness). Marcas "a confirmar" dependem de resposta dele.
+> Escrito em 2026-12-16, a partir do brainstorm do Leo e das respostas dele no mesmo dia (projeto Harkness).
 
 ## Problema
 
-- **O que a pessoa tenta fazer:** fazer um projeto de software crescer usando agentes de IA para a maior parte da execução (escrever, testar, revisar), e manter esse projeto em produção.
+- **O que a pessoa tenta fazer:** levar um produto de software por todo o ciclo de vida (validar o problema, construir, garantir segurança e qualidade, operar em produção, conseguir usuários) usando agentes de IA para a maior parte da execução.
 - **Dificuldade:** à medida que o projeto cresce, a pessoa perde o controle do que a IA faz. As tentativas de recuperar o controle têm custo próprio: a IA lê o que não precisa, erra as tarefas e refaz trabalho.
 - **Consequência:** a IA aumenta a vazão e, junto, a instabilidade da entrega. "Sem portões fortes, você só quebra mais rápido. (É o que tem acontecido)." O custo em tokens sobe, e o resultado não é confiável o bastante para deixar a IA seguir sozinha.
 
@@ -18,8 +18,8 @@ Duas forças puxam em sentidos opostos e fazem parte do mesmo problema:
 | Grupo | Situação em que o problema ocorre |
 |---|---|
 | O Leo, como dev solo que delega a maior parte da execução à IA | Projeto passa da fase inicial e começa a ter muitas features, ADRs e PRs; tarefas longas que atravessam várias sessões |
-| Times que usam agentes de IA (a confirmar: tamanho, maturidade, quem configura) | Mesmo cenário, com mais de um humano e mais de um agente mexendo no mesmo repositório |
-| Quem começa um projeto novo com IA | Precisa montar a governança do zero a cada projeto |
+| Quem começa um projeto novo com IA (o Leo, primeiro) | Precisa montar a governança do zero a cada projeto |
+| Times que usam agentes de IA | **Fora do primeiro público** (decisão do Leo, 2026-12-16): o primeiro usuário é um dev solo. Times ficam como público futuro |
 
 ## Evidências
 
@@ -30,7 +30,7 @@ Duas forças puxam em sentidos opostos e fazem parte do mesmo problema:
 | "Sem portões fortes, você só quebra mais rápido. (É o que tem acontecido)" | Evidência (relato) | Leo, 2026-12-16 | a definir |
 | A IA amplifica a vazão e a instabilidade da entrega | Fonte externa citada pelo Leo (DORA), não conferida neste dossiê | brainstorm | — |
 | Os modos de falha de sistemas multiagente se dividem em design do sistema, desalinhamento entre agentes e verificação de tarefa; os mais comuns são repetir passos, desobedecer à spec e não saber parar | Fonte externa citada pelo Leo (MAST), não conferida neste dossiê | brainstorm | — |
-| Times teriam o mesmo problema | Suposição | Leo, 2026-12-16 ("pode servir para times") | a definir |
+| Times teriam o mesmo problema | Suposição, fora do primeiro público | Leo, 2026-12-16 | — |
 | Cada projeto novo reconstrói a governança do zero | Suposição (implícita no pedido de um template reutilizável) | brainstorm | a confirmar |
 
 ## Hipótese
@@ -43,7 +43,10 @@ Se um projeto começar de um template com (1) uma governança de IA reutilizáve
 - a taxa de mudanças que causam falha e a taxa de retrabalho (mudanças devolvidas pela verificação) ficam abaixo de uma meta;
 - tudo isso medido por uma auditoria contínua, para que o resultado seja verificável e não uma impressão.
 
-Linha de base: **a definir**. Sem ela, não há como dizer depois se o ai-kit melhorou alguma coisa.
+**Linha de base** (decisão do Leo, 2026-12-16): os projetos `rpf-project` e `oroboros-student-hub`, feitos sem o ai-kit. Os números serão levantados no plano de medição da fase 2. Limites já conhecidos, a tratar lá:
+- só o rpf mediu custo em tokens; o oroboros não tem dado de custo;
+- nenhum dos dois mede taxa de mudanças que causam falha em produção;
+- os dois projetos são de tipos diferentes (Go para um cliente; app pessoal em TypeScript), e a comparação com um terceiro projeto vai ter essa diferença.
 
 ## Ideias de solução do brainstorm (guardadas para as fases 2 e 3)
 
@@ -88,16 +91,23 @@ Registradas aqui para não se perderem. Não fazem parte do problema e serão av
 **Forma do produto (já definida pelo Leo)**
 - Repositório template com: (1) governança reutilizável; (2) programa que gera o CI; (3) skill que gera a governança específica do projeto.
 
-## Escopo a confirmar
+## Escopo
 
-O brainstorm lista preocupações que vão além do desenvolvimento: validar se existe um problema real, gerenciar dependências e dívida técnica, sustentar a infraestrutura, conseguir usuários, manter o produto em produção. A confirmar se o ai-kit governa o ciclo de vida inteiro do produto ou só o desenvolvimento com IA.
+**O ai-kit governa o ciclo de vida inteiro do produto** (decisão do Leo, 2026-12-16), não só o desenvolvimento: validar se existe um problema real; segurança, privacidade e qualidade do código; dependências e dívida técnica; infraestrutura; conseguir usuários; manter o produto em produção.
+
+**Risco:** é um escopo muito maior que o de um kit de desenvolvimento. O PRD (fase 2) vai precisar separar o que entra no MVP do que fica para depois, ou o MVP incha.
 
 ## Decisão
 
-- **Opção:** a definir (gate da fase 1)
-- **Benefício esperado:** a definir
-- **Esforço aproximado:** a definir
-- **Incertezas:** a definir
-- **Outras prioridades consideradas:** a definir
-- **Justificativa:** a definir
+Proposta para o gate (aguarda decisão do Leo):
+
+- **Opção recomendada:** avançar para a fase 2.
+- **Benefício esperado:** o Leo para de reconstruir a governança a cada projeto, e um projeto novo começa com portões e medição desde o primeiro commit.
+- **Esforço aproximado:** alto. O escopo é o ciclo de vida inteiro e o produto tem três partes (governança reutilizável, gerador de CI, skill de governança específica).
+- **Incertezas:**
+  - o resultado observável ainda é uma proposta, e a linha de base (rpf e oroboros) tem lacunas conhecidas;
+  - não se sabe se a mesma governança serve para produtos muito diferentes;
+  - o escopo amplo pode atrasar o primeiro uso real.
+- **Outras prioridades consideradas:** a Fase 2 do Harkness (construir um produto com o ai-kit) depende deste item. Adiar o ai-kit adia a Fase 2.
+- **Justificativa:** o problema tem relato direto e repetido do usuário, que também é o primeiro usuário. A hipótese tem um resultado observável e uma linha de base escolhida. O que falta (metas, recorte do MVP) é trabalho da fase 2, não da descoberta.
 - **Data e quem decidiu:** a definir
