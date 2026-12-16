@@ -176,11 +176,13 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 |---|---|---|
 | C1–C3, C5–C7, C10–C14, C16–C18 | Recomendação aceita como está | 2026-12-16 |
 | C4 | **Verificador obrigatório em toda entrega, sem critério de reversão.** Depois do escritor, alguém de fora verifica, como um PR reviewer. O verificador é sempre de outra família de modelo e, de preferência, de outro fornecedor. Fica registrado como exceção a D3 (em ADR no passo 5); os demais papéis seguem desligados por padrão. | 2026-12-16 |
+| C4 (exceção de cota) | Se a cota do Gemini acabar, a verificação pode usar outro modelo do mesmo fornecedor do escritor (por exemplo, Sonnet verificando Opus), para não desperdiçar a assinatura. Nunca o mesmo modelo (R3 continua). | 2026-12-16 |
 | C8 | Modelo aberto só num marco distante, logo antes de abrir o projeto para outros usuários (open source). Até lá, só Claude e Gemini. | 2026-12-16 |
 | C9 | Harness do MVP: Claude Code, que chama o Gemini para verificar. Nenhum outro harness ou fornecedor por enquanto. | 2026-12-16 |
-| C15 | Agentes rodam com as assinaturas do Leo: Claude Code com a assinatura Claude e o Gemini pelo AGY (Antigravity), que consome a cota dele como no uso normal. Sem chave de API no MVP. | 2026-12-16 |
+| C15 | Agentes rodam com as assinaturas do Leo: Claude Code com a assinatura Claude e o Gemini pelo AGY (Antigravity), que consome a cota dele como no uso normal. Sem chave de API no MVP. O Leo conferiu que os termos permitem esse uso. | 2026-12-16 |
 
 ### Consequências a tratar no passo 5
 
 - **C4 sem reversão:** M3 e M4 continuam sendo medidos, mas não decidem mais se o verificador fica; servem só para ajustar como ele trabalha.
+- **Exceção de cota do C4:** cada mudança registra o modelo e o fornecedor do verificador, para que o relatório de auditoria compare M3 e M4 entre verificação por outro fornecedor e pelo mesmo.
 - **C15 com assinaturas:** M1 passa a ser medido em tokens (e no consumo de cota), não em dólar. Agente rodando no CI do GitHub precisaria de chave de API, então o CI gerado roda só o que é determinístico, e as etapas com agente (incluindo a parte de agente da varredura de R15) rodam fora dele.
