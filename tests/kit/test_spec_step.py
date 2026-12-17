@@ -51,6 +51,11 @@ class SpecStepTests(unittest.TestCase):
         # Only the step's tools exist for the agent (the spec step: Read).
         self.assertEqual(argv[argv.index("--tools") + 1], "Read")
 
+    def test_edit_rule_brings_the_write_tool(self):
+        from kit.agents import _tool_names
+        self.assertEqual(_tool_names(["Read", "Edit(changes/*/spec.md)"]), ["Read", "Edit", "Write"])
+        self.assertEqual(_tool_names(["Read", "Edit", "Write"]), ["Read", "Edit", "Write"])
+
     def test_prompt_names_only_the_steps_artifacts(self):
         # CA7: the spec step is pointed at the intent, not at a transcript.
         self.runner(claude_answer(files={SPEC: SPEC_TEXT})).advance("1")

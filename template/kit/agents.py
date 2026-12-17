@@ -69,12 +69,16 @@ def _run(argv, cwd, timeout_seconds, env):
 
 
 def _tool_names(rules):
-    # "Write(changes/*/spec.md)" is a permission rule for the tool "Write".
+    # "Edit(changes/*/spec.md)" is a permission rule for the tool "Edit". In
+    # Claude Code an Edit rule also lets Write create the file at that path,
+    # while a Write(path) rule is denied even on the right path (2.1.347), so
+    # an Edit rule brings the Write tool with it.
     names = []
     for rule in rules:
         name = rule.split("(", 1)[0]
-        if name not in names:
-            names.append(name)
+        for tool in ([name, "Write"] if name == "Edit" and "(" in rule else [name]):
+            if tool not in names:
+                names.append(tool)
     return names
 
 

@@ -15,7 +15,9 @@ agent = "claude"
 max_attempts = 2
 max_turns = 20
 timeout_minutes = 30
-allowed_tools = ["Read", "Grep", "Glob", "Write(changes/*/spec.md)"]
+# An Edit rule, not a Write rule: Claude Code 2.1.347 denies Write(path)
+# even on the right path, and an Edit rule lets Write create the file there.
+allowed_tools = ["Read", "Grep", "Glob", "Edit(changes/*/spec.md)"]
 done_when = "changes/NNN/spec.md exists and has a '## Code seams' section"
 
 [[steps]]
