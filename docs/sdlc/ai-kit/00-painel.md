@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 4. Implementação — M1 fechado, aguardando a escolha do produto do marco M2
+**Fase atual:** 4. Implementação — M1 fechado; M2 no `lbcosta/imagin3d`
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** o Leo escolhe o produto real do M2 e decide as consequências ainda propostas no [resultado dos spikes](anexos/spikes-m1.md).
+**Próximo passo:** construir o `kit` mínimo do M2 e levar a primeira mudança do imagin3d (a câmera) pelo laço.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -41,3 +41,4 @@
 | Data | De → para | Motivo |
 |---|---|---|
 | 2026-12-16 | 4 → 2 e 3 | Aplicar as decisões C19–C39 da [reconciliação](../../fase-0/04-reconciliacao.md) (comparativo com o workflow do ai-kit-legacy) ao PRD, ao plano de medição e ao design técnico |
+| 2026-12-17 | 4 | Produto do M2: `lbcosta/imagin3d`, projeto existente usado só como banco de prova do laço; primeira mudança: a câmera (itens 2.1 e 2.2 do checklist dele). C48 corrige roadmap, PRD e plano de medição | Leo |

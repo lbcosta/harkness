@@ -2,7 +2,7 @@
 
 > Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega.
 > Revisado no passo 5 da Fase 0 com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18). Cada linha alterada cita o item que a mudou.
-> Revisado de novo com as decisões do passo 6 (C19–C39), em retorno à fase 2; **aprovado pelo Leo em 2026-12-17**. Depois, com o adendo C40–C47 (falso bloqueio e governança do rpf), aceito pelo Leo no mesmo dia.
+> Revisado de novo com as decisões do passo 6 (C19–C39), em retorno à fase 2; **aprovado pelo Leo em 2026-12-17**. Depois, com o adendo C40–C47 (falso bloqueio e governança do rpf), aceito pelo Leo no mesmo dia, e com C48 (banco de prova do M2), aceito pelo Leo em 2026-12-17.
 
 **Hipótese de origem:** [Hipótese priorizada](01-hipotese-priorizada.md)
 
@@ -28,7 +28,7 @@ O produto tem três partes, definidas pelo Leo:
 ### Fora de escopo (fica para depois)
 - Automação das jornadas em roteiro.
 - Times (mais de um humano no mesmo repositório).
-- Adotar o ai-kit num projeto que já existe.
+- Adotar o ai-kit num projeto que já existe **como caminho suportado** (skill de entrevista lendo código antigo, CI gerado por cima de um CI existente). Exceção: o M2 usa um projeto existente pequeno como banco de prova do laço, com instalação manual e sem os requisitos do template (R17, R18, R24) (C48).
 - Etapa de design de interface automatizada (o Designer do brainstorm): entra como roteiro só quando o produto tiver UI.
 - Modelos abertos, outros harnesses e outros fornecedores: só antes de abrir o projeto para outros usuários (C8, C9).
 - Benchmark controlado com repetições por par modelo-harness (D5 completo): marco posterior (C6).

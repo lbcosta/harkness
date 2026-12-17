@@ -12,6 +12,8 @@ O primeiro projeto feito com o ai-kit (a Fase 2 do Harkness) contra os dois proj
 
 Fontes da linha de base: o [relatório de otimização de tokens do rpf](anexos/rpf-relatorio-otimizacao-tokens.md) (do Leo, medido por transcrição das sessões 1 a 7) e os vereditos de revisão do oroboros (`specs/*/revisoes/`). Os custos do rpf são a preço de lista da API; o Leo usa assinatura, então o número é uma medida de comparação, não o que ele pagou.
 
+A mudança do M2 roda num projeto existente (o imagin3d, C48): é prova do laço. As métricas dela são gravadas, mas ficam fora da comparação com a linha de base e da avaliação do M6.
+
 | Métrica | Como calcular | Linha de base | Meta | Período de avaliação | Fonte dos dados |
 |---|---|---|---|---|---|
 | M1. Custo em tokens por mudança entregue | custo a preço de lista de todas as sessões de IA do período, dividido pelos PRs mesclados | rpf: US$ 12,03 (sessão 1), 6,66 (sessão 3), 5,27 (sessão 5), **5,12 (sessão 6, 7 PRs)**, 4,40 (sessão 7, 4 PRs). Oroboros: **sem dado** | **≤ US$ 5,12 por PR** na média dos 30 PRs | primeiros 30 PRs mesclados | rpf: relatório anexo §12–§13. Projeto novo: tokens reportados por `claude -p` e pelo AGY em cada etapa, convertidos a preço de lista ([design técnico](03-decisao-tecnica.md)) |
