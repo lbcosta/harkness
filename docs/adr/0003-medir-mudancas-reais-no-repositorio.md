@@ -1,6 +1,6 @@
 # 0003. Medir as mudanças reais, no repositório
 
-- **Status:** aceito (2026-12-16, Leo: C6, C7)
+- **Status:** aceito (2026-12-16, Leo: C6, C7); nomes em inglês pela [ADR 0012](0012-ai-kit-em-ingles.md)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C6, C7; D5; questões em aberto 1 e 2 de `decisoes.md`.
 
 ## Contexto

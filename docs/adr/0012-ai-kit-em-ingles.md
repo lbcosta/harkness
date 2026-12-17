@@ -9,7 +9,7 @@ O PRD não dizia em que idioma o ai-kit escreve, e o design técnico usava nomes
 ## Decisão
 - Tudo que vai para o produto é em inglês: governança, prompts, artefatos, nomes de arquivo e pasta, chaves de configuração, comandos e estados do `kit`, códigos de achado e as issues que o `kit` abre.
 - O Harkness, que desenvolve o kit, continua em português (documentos, ADRs, `PUBLICAR.toml`).
-- Os nomes em português citados nas ADRs 0006 e 0007 (`kit aprovar`, `rota.toml`) passam a `kit approve` e `route.toml`; a decisão delas não muda.
+- Os nomes em português citados nas ADRs 0003, 0006 e 0007 (`mudancas/NNN/metricas.json`, `kit aprovar`, `rota.toml`) passam a `changes/NNN/metrics.json`, `kit approve` e `route.toml`; a decisão delas não muda.
 
 ## Consequências
 Os nomes do design técnico foram trocados antes de qualquer implementação, sem migração. Conversa com o Leo segue em português.
