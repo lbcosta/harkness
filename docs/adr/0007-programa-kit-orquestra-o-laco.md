@@ -1,6 +1,6 @@
 # 0007. Um programa determinístico orquestra o laço
 
-- **Status:** aceito (2026-12-16, Leo, gate do [design técnico](../sdlc/ai-kit/03-decisao-tecnica.md))
+- **Status:** aceito (2026-12-16, Leo, gate do [design técnico](../sdlc/ai-kit/03-decisao-tecnica.md)); nomes em inglês pela [ADR 0012](0012-ai-kit-em-ingles.md)
 - **Origem:** design técnico do ai-kit; PRD R1, R6, R7, R19.
 
 ## Decisão

@@ -228,3 +228,26 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 - **Plano de medição:** horas bloqueadas por cota e a convenção do Gemini (C29).
 - **Design técnico:** motivo da alternativa C (C22); roteiro dos spikes (C26); lista do que o template não copia (C37); nomes em inglês (C38); quem faz push e merge (C21).
 - **Roadmap:** C26 no M1; C19–C21, C27, C28, C31–C34 e C29 no M2; C37 e C38 no M3; C30, C36 e C39 no M4.
+
+## Passo 6, adendo: falso bloqueio do verificador e governança do rpf (C40–C47)
+
+> Acrescentado em 2026-12-17, durante a revisão do design técnico. O Leo apontou que, do jeito que estava, o `verifier:false-block` só podia ser marcado depois de a mudança gastar todas as tentativas ou a cota, e propôs duas saídas: reduzir o limite de rodadas com a ajuda dos "Code seams" do rpf, e um teto de cota antecipado por janela (por exemplo, 85% da janela de 5 horas). Pediu que as propostas fossem avaliadas, não aceitas sem crítica, e que a governança do `lbcosta/rpf-project` fosse revisada atrás de soluções que o Harkness deixou passar. A análise foi feita na thread "Aplicar decisões C19–C39 com /sdlc". **As oito recomendações foram aceitas pelo Leo em 2026-12-17.**
+
+### Decisões
+
+| # | Ideia | Evidência | Decisão do Leo | Afeta |
+|---|---|---|---|---|
+| C40 | Limite de rodadas de verificação: no máximo 2 reprovações por mudança; na segunda, o `kit` para e abre a issue | O design técnico não dava valor ao limite de tentativas. Os "30" do verificador são turnos por chamada, não rodadas. No rpf, o ticket #8 girou 4 rodadas e gastou US$ 31,83 (40,8% da sessão 2); nas sessões 5 e 6, 100% dos PRs foram aprovados na primeira rodada (`docs/agents/communication.md` do rpf) | **Adotada** | R6, CA6; design técnico |
+| C41 | A etapa de spec escreve uma seção `Code seams` na `spec.md` (arquivos, símbolos, linhas, raio de impacto); sem `code-map` por enquanto | ADR 0024 do rpf: da sessão 5 para a 6, consultas de orientação do programmer -50%, turnos de subagente por PR -18% (7 PRs, com outras mudanças juntas: evidência fraca). O `code-map` do rpf depende de `go list`; o ai-kit serve a qualquer stack | **Adotada** (code-map adiado) | R23, CA22; design técnico |
+| C42 | Não reduzir os limites de turnos agora | No rpf, o tester sozinho chegou a 53–59 turnos; turnos não limitam o falso bloqueio, rodadas sim (C40). Revistos no primeiro bloco de 10 PRs (C27) | **Mantidos** | Nada |
+| C43 | Só achados objetivos bloqueiam: os 6 códigos da taxonomia reprovam; estilo e complexidade viram nota, sem reprovação | rpf, onda 3 da ADR 0018 e ADR 0019: 40,6% da sessão 3 (US$ 43,94) foram para micro-tickets nascidos de achados não bloqueantes; o revisor passou a bloquear só por critério objetivo | **Adotada** | R5, CA5b; design técnico |
+| C44 | Saída enxuta dos portões: uma linha quando passa, trecho limitado quando falha, log completo em disco | rpf, ADR 0018: texto do `make` -86,3% da sessão 1 para a 2 | **Adotada** | R8; design técnico |
+| C45 | Reverificação incremental: da segunda rodada em diante, o verificador lê o próprio veredito anterior e o diff novo | rpf, `communication.md` §4: na sessão 2, cada rodada relia o diff inteiro (76 k–111 k caracteres) | **Adotada** | Design técnico |
+| C46 | Modelo e esforço fixados: o `kit` passa os dois em cada chamada | rpf, `models.md`: um `fable` e um `xhigh` do nível do usuário vazaram para a sessão | **Adotada** | R9, CA9; design técnico |
+| C47 | Teto de cota antecipado: antes de cada etapa, se a medição mostrar uso acima de 85% (configurável) da janela de 5 horas ou do limite semanal, a etapa não começa e a mudança vai para `waiting-quota`; sem medição, vale só o teto de US$ 15 | O modo headless do Claude emite um evento de limite com status, mas há relato (julho de 2026) de que vem sem a porcentagem; a porcentagem aparece na linha de status para Pro/Max e num endpoint não documentado. Nada oficial; do AGY, nada. Uma chamada sozinha pode passar do teto | **Adotada**, condicionada aos spikes S1 e S2 | R6; plano de medição (M5); design técnico, spikes |
+
+### Consequências
+
+- **PRD:** R5 (achados bloqueantes e notas), R6 (2 reprovações e teto de cota), R8 (saída enxuta), R9 (modelo e esforço), R23 (seams na spec), com os critérios de aceite.
+- **Design técnico:** limites (C40, C47), taxonomia (C43), seams (C41), saída dos portões (C44), reverificação (C45), chamadas (C46), spikes (C47).
+- **Roadmap:** C40, C41, C43–C46 no M2; C47 depende de S1 e S2 (M1) e entra no M2 se a medição existir.

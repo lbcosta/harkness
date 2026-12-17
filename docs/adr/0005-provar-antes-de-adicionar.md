@@ -1,6 +1,6 @@
 # 0005. Provar antes de adicionar
 
-- **Status:** aceito (2026-12-16, Leo: C10, C11)
+- **Status:** aceito (2026-12-16, Leo: C10, C11); o item do teto de linhas é substituído pela [ADR 0013](0013-sem-teto-de-linhas-para-o-kit.md)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C10, C11; engenharia reversa do ai-kit legado (`research/02-retrospectiva/ai-kit-legacy-engenharia-reversa.md`).
 
 ## Contexto

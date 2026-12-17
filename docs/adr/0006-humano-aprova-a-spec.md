@@ -1,6 +1,6 @@
 # 0006. O humano aprova a spec
 
-- **Status:** aceito (2026-12-16, Leo: C16)
+- **Status:** aceito (2026-12-16, Leo: C16); complementada pela [ADR 0009](0009-parar-antes-do-merge-por-caminho.md); nomes em inglês pela [ADR 0012](0012-ai-kit-em-ingles.md)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C16; esclarecimento do Leo sobre o oroboros (retrospectiva, passo 1, seção 0).
 
 ## Contexto

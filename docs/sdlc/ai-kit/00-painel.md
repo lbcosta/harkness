@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 4. Implementação — aguardando o fim da Fase 0 (merge do PR 1) e a escolha do produto do marco M2
+**Fase atual:** 4. Implementação — aguardando a escolha do produto do marco M2
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** Leo escolhe o produto real do marco M2 e aprova o merge do PR 1; a fase 4 começa pelo marco M1 do [roadmap](../../roadmap.md) (spikes).
+**Próximo passo:** marco M1 do [roadmap](../../roadmap.md) (spikes S1 e S2); o Leo escolhe o produto real do M2 antes de ele começar.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -23,12 +23,19 @@
 | 2026-12-16 | 2 | Gate da fase 2: PRD e plano de medição aprovados | Leo |
 | 2026-12-16 | 3 | Gate da fase 3: programa `kit` conduz o laço (alternativa B do design técnico) | Leo |
 | 2026-12-16 | 2 | PRD revisado com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18) | Leo |
+| 2026-12-17 | 2 | Gate da fase 2 (retorno): PRD com R29–R33 e plano de medição com M5 aprovados (C19–C39) | Leo |
+| 2026-12-17 | 3 | Sem teto de linhas para o `kit` (o de 800 linhas foi proposta do Claude, sem medição); o único teto de linhas é o da instrução fixa (R26). Pede ADR nova, porque a ADR 0005 cita o teto | Leo |
+| 2026-12-17 | 2 | Valores iniciais: teto de US$ 15 por mudança; 24 h de espera pela conferência do Gemini; issue de aviso em inglês | Leo |
+| 2026-12-17 | 3 | Adendo C40–C47 aceito: 2 reprovações por mudança, seams na spec, só achados com código reprovam, saída enxuta dos portões, reverificação incremental, modelo e esforço fixados, teto de cota de 85% quando houver medição; turnos mantidos | Leo |
+| 2026-12-17 | 3 | Gate da fase 3 (retorno): design técnico com C19–C47 e taxonomia aprovados | Leo |
+| 2026-12-17 | 3 | ADRs 0009–0014 e roadmap revisado aceitos; merge do PR 3 | Leo |
 
 ## Pendências e riscos aceitos
-- Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção.
+- Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
 - Spike S1: o AGY pode não rodar sem terminal; se falhar, o verificador do MVP muda.
 - Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos
 | Data | De → para | Motivo |
 |---|---|---|
+| 2026-12-16 | 4 → 2 e 3 | Aplicar as decisões C19–C39 da [reconciliação](../../fase-0/04-reconciliacao.md) (comparativo com o workflow do ai-kit-legacy) ao PRD, ao plano de medição e ao design técnico |
