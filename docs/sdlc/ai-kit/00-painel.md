@@ -3,7 +3,7 @@
 **Tipo:** produto novo
 **Fase atual:** 4. Implementação — M1 fechado; M2 no `lbcosta/imagin3d`
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** construir o `kit` mínimo do M2 e levar a primeira mudança do imagin3d (a câmera) pelo laço.
+**Próximo passo:** o Leo aprova o plano do M2 em fatias ([versão em homologação](04-versao-em-homologacao.md)); depois, fatia 1.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -35,7 +35,6 @@
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
 - Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Ambiente do M2 conferido: `bwrap`, `socat` e AGY oficial no WSL; o sandbox do próprio Claude Code ainda não foi exercitado.
-- Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos
 | Data | De → para | Motivo |
