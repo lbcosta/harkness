@@ -24,8 +24,9 @@ A mudança do M2 roda num projeto existente (o imagin3d, C48): é prova do laço
 
 ## Convenções de cálculo
 
-- **Gemini em M1 (C29):** a entrada do Gemini conta a preço de lista sem desconto de cache. Depende de o spike S1 mostrar que o AGY reporta tokens; se não reportar, a etapa de verificação fica fora de M1 e isso é registrado como lacuna.
+- **Gemini em M1 (C29):** a entrada do Gemini conta a preço de lista sem desconto de cache. Depende de o spike S1 mostrar que o AGY reporta tokens; se não reportar, a etapa de verificação fica fora de M1 e isso é registrado como lacuna. Os tokens do Gemini são registrados mesmo quando não há preço de lista.
 - **Teto por mudança (C28):** o mesmo custo a preço de lista que alimenta M1 é somado pelo `kit` durante a mudança, que para ao atingir o teto (R6). O teto protege a meta de M1 mudança a mudança; não é meta.
+- **Ensaios com as CLIs reais (decisão do Leo em 2026-12-17):** todo marco a partir do marco M3 que altera ou entrega o `kit` exige um ensaio antes de fechar — um laço completo, de `kit new` até `waiting-human` ou merge, com `claude` e `agy` reais numa cópia descartável — e os números desses ensaios ficam fora da comparação. No marco M2, os testes com modelo falso passaram todos, e três ensaios com as CLIs reais encontraram 5 defeitos.
 
 ## Por que estes números
 

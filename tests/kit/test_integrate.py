@@ -89,6 +89,43 @@ class IntegrateTests(unittest.TestCase):
         m = json.loads(git(root, "show", "change/002:changes/002/metrics.json"))
         self.assertEqual(m["fixes"], "001")
 
+    def test_summary_sums_tokens_per_provider_including_unpriced_gemini(self):
+        from types import SimpleNamespace
+        write_answer = claude_answer(files=CODE)
+        write_answer["stdout"]["usage"]["cache_creation"] = {"ephemeral_1h_input_tokens": 999}
+        write_answer["stdout"]["usage"]["output_tokens_details"] = {"thinking_tokens": 50}
+        write_answer["stdout"]["usage"]["service_tier"] = "standard"
+        write_answer["stdout"]["usage"]["nested_tokens"] = {"ignored": 1}
+        write_answer["stdout"]["usage"]["flag_tokens"] = True
+        no_usage_agy = {"stdout": {"event": "result", "result": {
+            "status": "SUCCESS", "response": "not a report"}}, "exit": 0}
+        root, runner, _ = approved_change(self, answers=[
+            ("claude", write_answer),
+            ("agy", no_usage_agy),
+            ("agy", agy_answer(report_text([finding()]), input_tokens=500, output_tokens=100)),
+            ("claude", claude_answer(files={"src/camera.py": "v2"})),
+            ("agy", agy_answer(input_tokens=1200, output_tokens=300)),
+        ])
+        self.assertEqual(runner.advance("1"), "merged")
+        summary = metrics(root)["summary"]
+        self.assertEqual(summary["cost_unknown_calls"], 3)
+        self.assertEqual(summary["tokens"], {
+            "anthropic": {"input_tokens": 30, "output_tokens": 15,
+                          "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0},
+            "google": {"input_tokens": 1700, "output_tokens": 400, "total_tokens": 2100},
+        })
+        # Calls without a "usage" key at all are skipped cleanly.
+        fake_change = SimpleNamespace(
+            cost_usd=0.0,
+            metrics={"calls": [
+                {"provider": "google", "step": "verify", "cost_unknown": True},
+                {"provider": "google", "step": "verify", "cost_unknown": True,
+                 "usage": {"input_tokens": 50, "thinking_tokens": 10, "extra": "x"}},
+            ]},
+        )
+        self.assertEqual(runner._summary(fake_change)["tokens"],
+                         {"google": {"input_tokens": 50, "thinking_tokens": 10}})
+
 
 class QuotaTests(unittest.TestCase):
     def write_reading(self, root, percent, resets_in_hours=2):
