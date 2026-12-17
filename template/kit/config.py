@@ -1,7 +1,12 @@
-"""Loads and validates route.toml and ai-kit.toml.
+"""Loads and validates route.toml, ai-kit.toml and model-tiers.toml.
 
 Every rule that must hold before the loop runs lives here, so a bad
 configuration is rejected before any model is called (CA3).
+
+route.toml names a tier per model step, never a model. ai-kit.toml names
+the providers the project chose for each role, and model-tiers.toml says
+which model each provider has at each tier. The kit resolves the model of
+each step from the three files (R34, ADR 0015).
 """
 
 import subprocess
@@ -11,10 +16,20 @@ from pathlib import Path
 
 ROUTE_FILE = "route.toml"
 PROJECT_FILE = "ai-kit.toml"
+TIERS_FILE = "model-tiers.toml"
 
-# Which provider each agent CLI belongs to. The verifier must come from a
-# different provider than the writer (R3).
-AGENT_PROVIDERS = {"claude": "anthropic", "agy": "google"}
+PROVIDERS = {"anthropic", "google", "openai"}
+
+# The CLI the kit drives for each provider in each role. A provider with no
+# entry may be listed in model-tiers.toml but not chosen for that role until
+# the kit has an adapter for it, proved by a spike (ADR 0015). Only Claude
+# Code has the writer's isolation rules (R30), so only it writes for now.
+ROLE_AGENTS = {
+    "spec": {"anthropic": "claude"},
+    "write": {"anthropic": "claude"},
+    "verify": {"google": "agy"},
+    "fallback": {"anthropic": "claude"},
+}
 
 # Step kinds the kit knows how to run. "approve" and "gates" call no model.
 MODEL_STEPS = {"spec", "write", "verify"}
@@ -32,14 +47,13 @@ REQUIRED_BEFORE = [
 ]
 
 STEP_KEYS = {
-    "spec": {"name", "agent", "model", "effort", "max_attempts", "max_turns",
+    "spec": {"name", "tier", "effort", "max_attempts", "max_turns",
              "timeout_minutes", "allowed_tools", "done_when"},
-    "write": {"name", "agent", "model", "effort", "max_attempts", "max_turns",
+    "write": {"name", "tier", "effort", "max_attempts", "max_turns",
               "timeout_minutes", "allowed_tools", "done_when"},
     # The AGY has no turn limit (spike S1), so verify has only a time limit.
-    "verify": {"name", "agent", "model", "effort", "timeout_minutes", "max_attempts",
-               "max_rejections", "fallback_agent", "fallback_model",
-               "fallback_effort", "fallback_max_turns", "done_when"},
+    "verify": {"name", "tier", "effort", "timeout_minutes", "max_attempts",
+               "max_rejections", "fallback_max_turns", "done_when"},
     "approve": {"name", "done_when"},
     "gates": {"name", "done_when"},
     "integrate": {"name", "done_when"},
@@ -59,7 +73,11 @@ PROJECT_KEYS = {
     "quota": {"stop_at_percent"},
     "verify": {"fallback_merge_wait_hours"},
     "merge": {"base_branch", "human_review_paths"},
+    "providers": {"spec", "write", "verify"},
 }
+
+TIER_ROW_KEYS = {"tier", "provider", "model"}
+TIER_ROW_OPTIONAL = {"checked", "source", "note"}
 
 
 class ConfigError(Exception):
@@ -104,11 +122,15 @@ def load(root, ref=None):
     if ref is None:
         route = _read(root / ROUTE_FILE)
         project = _read(root / PROJECT_FILE)
+        tiers = _read(root / TIERS_FILE)
     else:
         route = _read_ref(root, ref, ROUTE_FILE)
         project = _read_ref(root, ref, PROJECT_FILE)
+        tiers = _read_ref(root, ref, TIERS_FILE)
     steps = _validate_route(route)
     _validate_project(project)
+    table = _validate_tiers(tiers)
+    steps = _resolve(steps, project["providers"], table)
     return Config(steps=steps, project=project)
 
 
@@ -172,16 +194,15 @@ def _validate_route(route):
     for name in MODEL_STEPS:
         _validate_model_step(by_name[name])
     _validate_limits(by_name)
-    _validate_verifier(by_name["write"], by_name["verify"])
     return steps
 
 
 def _validate_model_step(step):
-    if step["agent"] not in AGENT_PROVIDERS:
-        raise ConfigError(f"route.toml: step {step.name!r} uses unknown agent {step['agent']!r}")
-    for key in ("model", "effort"):
-        if not isinstance(step[key], str) or not step[key].strip():
-            raise ConfigError(f"route.toml: step {step.name!r} needs a non-empty {key!r}")
+    tier = step["tier"]
+    if not isinstance(tier, int) or isinstance(tier, bool) or tier < 1:
+        raise ConfigError(f"route.toml: step {step.name!r} needs tier as a positive integer")
+    if not isinstance(step["effort"], str) or not step["effort"].strip():
+        raise ConfigError(f"route.toml: step {step.name!r} needs a non-empty 'effort'")
 
 
 def _validate_limits(by_name):
@@ -216,24 +237,107 @@ def _base_model(model):
     return model
 
 
-def _validate_verifier(write, verify):
-    # R3: another provider verifies; the fallback may share the writer's
-    # provider but never its model.
-    if AGENT_PROVIDERS[verify["agent"]] == AGENT_PROVIDERS[write["agent"]]:
-        raise ConfigError("route.toml: the verifier must come from a different provider than the writer")
-    # The AGY also serves Claude models, so the agent alone does not prove the
-    # verifier is Gemini (ADR 0002).
-    if verify["agent"] == "agy" and not verify["model"].startswith("gemini-"):
-        raise ConfigError("route.toml: the verifier run by agy must use a Gemini model")
-    if _base_model(verify["model"]) == _base_model(write["model"]):
-        raise ConfigError("route.toml: the verifier must not use the writer's model")
-    if verify["fallback_agent"] not in AGENT_PROVIDERS:
-        raise ConfigError(f"route.toml: unknown fallback_agent {verify['fallback_agent']!r}")
-    if _base_model(verify["fallback_model"]) == _base_model(write["model"]):
-        raise ConfigError("route.toml: the fallback verifier must not use the writer's model")
-    for key in ("fallback_model", "fallback_effort"):
-        if not isinstance(verify[key], str) or not verify[key].strip():
-            raise ConfigError(f"route.toml: step 'verify' needs a non-empty {key!r}")
+def _validate_tiers(tiers):
+    """Returns {(provider, tier): model} from model-tiers.toml."""
+    unknown = set(tiers) - {"models"}
+    if unknown:
+        raise ConfigError(f"model-tiers.toml: unknown keys {sorted(unknown)}")
+    rows = tiers.get("models")
+    if not isinstance(rows, list) or not rows:
+        raise ConfigError("model-tiers.toml: no [[models]] declared")
+    table, seen = {}, {}
+    for row in rows:
+        if not isinstance(row, dict) or not TIER_ROW_KEYS <= set(row) \
+                or set(row) - TIER_ROW_KEYS - TIER_ROW_OPTIONAL:
+            raise ConfigError(f"model-tiers.toml: each row needs {sorted(TIER_ROW_KEYS)}"
+                              f" and may add {sorted(TIER_ROW_OPTIONAL)}")
+        tier, provider, model = row["tier"], row["provider"], row["model"]
+        if not isinstance(tier, int) or isinstance(tier, bool) or tier < 1:
+            raise ConfigError(f"model-tiers.toml: tier of {model!r} must be a positive integer")
+        if provider not in PROVIDERS:
+            raise ConfigError(f"model-tiers.toml: unknown provider {provider!r}")
+        if not isinstance(model, str) or not model.strip():
+            raise ConfigError("model-tiers.toml: each row needs a non-empty 'model'")
+        # The AGY also serves Claude models, so a Google row must name a
+        # Gemini model, or a Claude model could verify a Claude writer (ADR 0002).
+        if provider == "google" and not model.startswith("gemini-"):
+            raise ConfigError(f"model-tiers.toml: Google row {model!r} is not a Gemini model")
+        if (provider, tier) in table:
+            raise ConfigError(f"model-tiers.toml: {provider} has two models at tier {tier}")
+        if (provider, _base_model(model)) in seen:
+            raise ConfigError(f"model-tiers.toml: {model!r} is listed in two tiers")
+        table[(provider, tier)] = model
+        seen[(provider, _base_model(model))] = tier
+    return table
+
+
+def _providers(providers, role):
+    names = providers[role]
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        raise ConfigError(f"ai-kit.toml: [providers] {role} must be a non-empty list of providers")
+    for name in names:
+        if name not in PROVIDERS:
+            raise ConfigError(f"ai-kit.toml: [providers] {role} names unknown provider {name!r}")
+    if len(set(names)) != len(names):
+        raise ConfigError(f"ai-kit.toml: [providers] {role} lists a provider twice")
+    return names
+
+
+def _agent(role, provider):
+    agent = ROLE_AGENTS[role].get(provider)
+    if agent is None:
+        raise ConfigError(f"ai-kit.toml: the kit has no adapter to run {provider} as {role} yet")
+    return agent
+
+
+def _model(table, provider, tier, step):
+    model = table.get((provider, tier))
+    if model is None:
+        raise ConfigError(f"model-tiers.toml: no {provider} model at tier {tier} for step {step!r}")
+    return model
+
+
+def _resolve(steps, providers, table):
+    """Fills agent, provider and model of each model step from its tier."""
+    resolved = {}
+    for role in ("spec", "write"):
+        names = _providers(providers, role)
+        # Every provider listed must be one the kit can run in that role, so
+        # no entry is a silent no-op. The kit uses the first.
+        agents = [_agent(role, name) for name in names]
+        step = next(s for s in steps if s.name == role)
+        resolved[role] = {"agent": agents[0], "provider": names[0],
+                          "model": _model(table, names[0], step["tier"], role)}
+
+    write = resolved["write"]
+    verify = next(s for s in steps if s.name == "verify")
+    names = _providers(providers, "verify")
+    # R3: the verifier is the first provider in the list that is not the writer's.
+    others = [name for name in names if name != write["provider"]]
+    if not others:
+        raise ConfigError("ai-kit.toml: the verifier must come from a different provider than the writer")
+    primary = others[0]
+    rest = names[names.index(primary) + 1:]
+    if len(rest) != 1:
+        raise ConfigError("ai-kit.toml: [providers] verify needs exactly one fallback after "
+                          f"{primary!r}, used when {primary} is unavailable")
+    fallback = rest[0]
+    fallback_model = _model(table, fallback, verify["tier"], "verify")
+    if fallback == write["provider"] and _base_model(fallback_model) == _base_model(write["model"]):
+        # The writer's provider may verify, never with the writer's model:
+        # one tier up, or one down from the top tier.
+        tier = verify["tier"] - 1 if verify["tier"] > 1 else verify["tier"] + 1
+        fallback_model = _model(table, fallback, tier, "verify")
+    resolved["verify"] = {
+        "agent": _agent("verify", primary), "provider": primary,
+        "model": _model(table, primary, verify["tier"], "verify"),
+        "fallback_agent": _agent("fallback", fallback), "fallback_provider": fallback,
+        "fallback_model": fallback_model, "fallback_effort": verify["effort"],
+    }
+    if _base_model(fallback_model) == _base_model(write["model"]):
+        raise ConfigError("model-tiers.toml: the fallback verifier must not use the writer's model")
+
+    return [Step(name=s.name, settings={**s.settings, **resolved.get(s.name, {})}) for s in steps]
 
 
 OPTIONAL_PROJECT_SECTIONS = {"prices"}

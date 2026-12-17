@@ -26,6 +26,17 @@ stop_at_percent = 85
 # Gemini check before a human is asked (R3).
 fallback_merge_wait_hours = 24
 
+[providers]
+# Chosen when the project starts (R34). Each role lists providers in order
+# of preference; model-tiers.toml gives each provider's model per tier.
+# The verifier is the first provider in its list that is not the writer's,
+# and the next one is its fallback (R3). Today the kit runs Claude for spec,
+# write and the fallback, and Gemini (through the AGY) for verify; any other
+# choice is refused until the kit has an adapter for it (ADR 0015).
+spec = ["anthropic"]
+write = ["anthropic"]
+verify = ["google", "anthropic"]
+
 [merge]
 base_branch = "main"
 # A change that touches any of these paths waits for `kit approve` before the
@@ -36,6 +47,7 @@ human_review_paths = [
   ".claude/**",
   "route.toml",
   "ai-kit.toml",
+  "model-tiers.toml",
   "kit/**",
   ".github/workflows/**",
 ]

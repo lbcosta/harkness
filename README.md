@@ -34,7 +34,7 @@ flowchart LR
 - **Verificador:** um modelo de outra família, de preferência de outro fornecedor, revisa a mudança e só reprova por achado objetivo, no máximo duas vezes ([ADR 0002](docs/adr/0002-verificador-obrigatorio-de-outro-fornecedor.md), [ADR 0014](docs/adr/0014-verificador-bloqueia-por-achado-objetivo.md)).
 - **Integração:** o `kit` faz push, abre o PR e faz o merge; para antes do merge quando a mudança toca governança, CI ou dependências ([ADR 0009](docs/adr/0009-parar-antes-do-merge-por-caminho.md), [ADR 0011](docs/adr/0011-isolamento-minimo-no-laco.md)).
 
-Cada mudança grava suas métricas em `changes/NNN/metrics.json` ([ADR 0003](docs/adr/0003-medir-mudancas-reais-no-repositorio.md)). As etapas, os modelos e os limites ficam em [`template/route.toml`](template/route.toml); os portões, em [`template/ai-kit.toml`](template/ai-kit.toml).
+Cada mudança grava suas métricas em `changes/NNN/metrics.json` ([ADR 0003](docs/adr/0003-medir-mudancas-reais-no-repositorio.md)). As etapas, os tiers de modelo e os limites ficam em [`template/route.toml`](template/route.toml); os provedores de cada papel e os portões, em [`template/ai-kit.toml`](template/ai-kit.toml); o modelo de cada provedor em cada tier, em [`template/model-tiers.toml`](template/model-tiers.toml) ([ADR 0015](docs/adr/0015-tiers-de-modelo-por-papel.md)).
 
 ```sh
 python3 -m kit new "<intenção>"   # cria changes/NNN/ e a branch change/NNN

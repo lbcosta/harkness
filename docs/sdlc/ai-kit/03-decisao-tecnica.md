@@ -77,8 +77,9 @@ flowchart LR
 | Caminho no projeto | Origem em `template/` | Papel |
 |---|---|---|
 | `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`) | `AGENTS.md.tmpl`, `CLAUDE.md.tmpl` | Instrução fixa curta (R26), gerada pela skill de entrevista |
-| `ai-kit.toml` | `ai-kit.toml.tmpl` | Configuração do projeto: linguagem, comandos de portão, modelos por etapa, teto de custo, prazo de espera, caminhos da parada (R9, R13, R29) |
-| `route.toml` | `route.toml` | Ordem das etapas; critério de término, limite de tentativas, de turnos e de tempo, e ferramentas permitidas de cada uma (R1, R6, R30) |
+| `ai-kit.toml` | `ai-kit.toml.tmpl` | Configuração do projeto: linguagem, comandos de portão, provedores por papel, teto de custo, prazo de espera, caminhos da parada (R9, R13, R29, R34) |
+| `model-tiers.toml` | `model-tiers.toml` | Tabela tier × provedor × modelo dos planos assinados, com plano e data de conferência de cada linha (R34, ADR 0015) |
+| `route.toml` | `route.toml` | Ordem das etapas; tier e esforço de cada etapa de modelo, critério de término, limite de tentativas, de turnos e de tempo, e ferramentas permitidas de cada uma (R1, R6, R30, R34) |
 | `kit/` | `kit/` | O programa, em Python só com biblioteca padrão (TOML via `tomllib`) |
 | `kit/prompts/` | `kit/prompts/` | Prompt de cada etapa (spec, write, verify), lidos pelo programa, não descobertos pelo harness |
 | `kit/negative_tests.py` | `kit/negative_tests.py` | Script de testes negativos (R31) |
@@ -165,7 +166,7 @@ O prompt da etapa de spec pede uma seção `## Code seams` na `spec.md`: os arqu
 
 ### Modelo e esforço em cada chamada (C46, R9)
 
-`route.toml` declara modelo e esforço por etapa, e o `kit` os passa explicitamente em cada chamada (`claude -p --model <id>`, com o esforço na configuração do projeto que o `kit` gera para a chamada). Nenhum valor vem de `~/.claude/settings.json` do usuário: no rpf, um `fable` e um `xhigh` do nível do usuário vazaram para a sessão.
+`route.toml` declara tier e esforço por etapa; o `kit` resolve o modelo pela tabela `model-tiers.toml` e pelos provedores de `ai-kit.toml` (R34, ADR 0015) e passa modelo e esforço explicitamente em cada chamada (`claude -p --model <id>`, com o esforço na configuração do projeto que o `kit` gera para a chamada). Nenhum valor vem de `~/.claude/settings.json` do usuário: no rpf, um `fable` e um `xhigh` do nível do usuário vazaram para a sessão.
 
 ### Teto de cota antecipado (C47)
 

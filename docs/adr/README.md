@@ -18,3 +18,4 @@ Decisões de arquitetura do projeto de desenvolvimento do kit e do produto ai-ki
 | [0012](0012-ai-kit-em-ingles.md) | O ai-kit é escrito em inglês | aceito |
 | [0013](0013-sem-teto-de-linhas-para-o-kit.md) | Sem teto de linhas para o kit | aceito |
 | [0014](0014-verificador-bloqueia-por-achado-objetivo.md) | O verificador só bloqueia por achado objetivo, no máximo duas vezes | aceito |
+| [0015](0015-tiers-de-modelo-por-papel.md) | Tier por papel, não modelo; tabela de tiers por provedor | aceito |

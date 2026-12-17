@@ -3,14 +3,16 @@
 # its invariants: spec before approve before write, gates before verify,
 # verify before integrate, and verify is always present (R3, R8, R23).
 #
-# Values marked "to be decided" have no agreed number yet. The kit refuses
-# to run until they are set.
+# Model steps name a tier, never a model. The kit takes the provider of each
+# role from [providers] in ai-kit.toml and the model of that provider at that
+# tier from model-tiers.toml (R34). Tier 1 is the strongest. Efforts decided
+# by Leo on 2026-12-17.
 
 [[steps]]
 name = "spec"
-agent = "claude"
-# model = "to be decided"
-# effort = "to be decided"
+# Tier 1 (Opus 5.5 with Claude), decided by Leo on 2026-12-17.
+tier = 1
+effort = "medium"
 # 2 attempts, decided by Leo on 2026-12-17.
 max_attempts = 2
 max_turns = 20
@@ -26,9 +28,9 @@ done_when = "a human ran `kit approve NNN` and changes/NNN/approval.md exists"
 
 [[steps]]
 name = "write"
-agent = "claude"
-# model = "to be decided"
-# effort = "to be decided"
+# Tier 2 (Sonnet 5.5 with Claude), decided by Leo on 2026-12-17.
+tier = 2
+effort = "medium"
 # 2 attempts per round, decided by Leo on 2026-12-17. Gate failures count here (R6).
 max_attempts = 2
 max_turns = 60
@@ -42,19 +44,18 @@ done_when = "every command in [gates] of ai-kit.toml exited 0"
 
 [[steps]]
 name = "verify"
-agent = "agy"
-# model = "to be decided"
-# effort = "to be decided"
+# Tier 2 (Gemini 4 Neon with Google), decided by Leo on 2026-12-17. When the
+# verifier's provider is unavailable, the fallback provider of ai-kit.toml
+# verifies at this tier; if that gives the writer's model, one tier up (R3).
+tier = 2
+effort = "medium"
 # The AGY has no turn limit, so verification has only a time limit.
 timeout_minutes = 30
 # Unreadable or failed verifications allowed per round before the change
 # stops: 2, decided by Leo on 2026-12-17.
 max_attempts = 2
 max_rejections = 2
-fallback_agent = "claude"
-# fallback_model = "to be decided; never the writer's model"
-# fallback_effort = "to be decided"
-# The fallback is a Claude model, which has turns: 30, the verifier limit of C27.
+# The fallback runs in Claude Code, which has turns: 30, the verifier limit of C27.
 fallback_max_turns = 30
 done_when = "a verification report with no coded finding"
 

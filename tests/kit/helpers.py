@@ -9,7 +9,7 @@ TEMPLATE = Path(__file__).resolve().parents[2] / "template"
 if str(TEMPLATE) not in sys.path:
     sys.path.insert(0, str(TEMPLATE))
 
-from kit.negative_tests import BASE_PROJECT, BASE_ROUTE  # noqa: E402
+from kit.negative_tests import BASE_PROJECT, BASE_ROUTE, BASE_TIERS  # noqa: E402
 
 
 def git(root, *args):
@@ -17,7 +17,7 @@ def git(root, *args):
                           capture_output=True, text=True).stdout.strip()
 
 
-def make_repo(test, route=BASE_ROUTE, project=BASE_PROJECT):
+def make_repo(test, route=BASE_ROUTE, project=BASE_PROJECT, tiers=BASE_TIERS):
     folder = tempfile.TemporaryDirectory(prefix="kit-test-")
     test.addCleanup(folder.cleanup)
     root = Path(folder.name)
@@ -26,6 +26,7 @@ def make_repo(test, route=BASE_ROUTE, project=BASE_PROJECT):
     git(root, "config", "user.email", "kit@example.invalid")
     (root / "route.toml").write_text(route, encoding="utf-8")
     (root / "ai-kit.toml").write_text(project, encoding="utf-8")
+    (root / "model-tiers.toml").write_text(tiers, encoding="utf-8")
     git(root, "add", ".")
     git(root, "commit", "--quiet", "-m", "setup")
     origin = tempfile.TemporaryDirectory(prefix="kit-origin-")
