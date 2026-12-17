@@ -56,6 +56,20 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _sum_tokens(calls):
+    totals = {}
+    for call in calls:
+        usage = call.get("usage")
+        provider = call.get("provider")
+        if not provider or not isinstance(usage, dict):
+            continue
+        for key, value in usage.items():
+            if key.endswith("_tokens") and isinstance(value, (int, float)) and not isinstance(value, bool):
+                bucket = totals.setdefault(provider, {})
+                bucket[key] = bucket.get(key, 0) + value
+    return totals
+
+
 class Runner:
     def __init__(self, root, config, clock=utcnow, env=None):
         self.root = Path(root)
@@ -493,6 +507,7 @@ class Runner:
         return {
             "cost_usd": change.cost_usd,
             "cost_unknown_calls": sum(1 for c in calls if c.get("cost_unknown")),
+            "tokens": _sum_tokens(calls),
             "verification_rounds": len(verifications),
             "writer": sorted({f"{c['provider']}/{c['model']}" for c in calls if c["step"] == "write"}),
             "verifiers": sorted({f"{v['provider']}/{v['model']}" for v in verifications}),
