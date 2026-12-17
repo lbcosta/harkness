@@ -4,7 +4,7 @@
 **Gatilhos de RFC presentes:** mais de um sistema envolvido (Harkness, repositório `ai-kit`, projeto do usuário, Claude Code, AGY, GitHub Actions); decisão difícil de reverter (formato dos artefatos e das métricas, que os projetos herdam); mais de uma alternativa viável; incerteza técnica capaz de invalidar o plano (modo headless do AGY).
 
 > Passo 5 da Fase 0. **Aprovada pelo Leo em 2026-12-16 (gate da fase 3).** Parte do [PRD revisado](02-prd.md) e das decisões da [reconciliação](../../fase-0/04-reconciliacao.md).
-> Revisada no retorno à fase 3 com as decisões do passo 6 (C19–C39): nomes em inglês (C38), motivo da alternativa C (C22), isolamento e quem faz push e merge (C21), parada por caminho (C19), espera pelo Gemini (C20), limites e teto (C27, C28), taxonomia (C31), aviso por issue (C33), injeção (C34), testes negativos (C32), gatilhos (C36), escada (C30), roteiro dos spikes (C26), o que o template não copia (C37), portão de diff (C39). Retirado o teto de 800 linhas do `kit` (Leo, 2026-12-17). Depois, o adendo C40–C47 da reconciliação: 2 reprovações, seams na spec, achados bloqueantes e notas, saída enxuta dos portões, reverificação incremental, modelo e esforço fixados, teto de cota antecipado. **Aprovada pelo Leo em 2026-12-17.**
+> Revisada no retorno à fase 3 com as decisões do passo 6 (C19–C39): nomes em inglês (C38), motivo da alternativa C (C22), isolamento e quem faz push e merge (C21), parada por caminho (C19), espera pelo Gemini (C20), limites e teto (C27, C28), taxonomia (C31), aviso por issue (C33), injeção (C34), testes negativos (C32), gatilhos (C36), escada (C30), roteiro dos spikes (C26), o que o template não copia (C37), portão de diff (C39). Retirado o teto de 800 linhas do `kit` (Leo, 2026-12-17). Depois, o adendo C40–C47 da reconciliação: 2 reprovações, seams na spec, achados bloqueantes e notas, saída enxuta dos portões, reverificação incremental, modelo e esforço fixados, teto de cota antecipado. **Aprovada pelo Leo em 2026-12-17.** Depois, C49: teto de cota só na janela de 5 horas (Leo, 2026-12-17).
 
 ## Contexto
 
@@ -125,7 +125,7 @@ Revistos no primeiro bloco de 10 PRs. Valores decididos pelo Leo (2026-12-16 e 2
 | Verificador: tempo por chamada (o AGY não tem limite de turnos, S1) | `route.toml`, etapa `verify` | 30 min |
 | Spec: turnos e tempo por chamada | `route.toml`, etapa `spec` | 20 turnos, 30 min |
 | Reprovações da verificação por mudança | `route.toml`, etapa `verify`, `max_rejections` | 2: na segunda, a mudança para e abre a issue, sem terceira rodada de escrita (C40). Falhas de portão contam à parte, pelo limite de tentativas do escritor |
-| Teto de cota antecipado | `ai-kit.toml`, `[quota] stop_at_percent` | 85% da janela de 5 horas ou do limite semanal, o que vier primeiro; checado antes de cada etapa, só quando a medição existir (C47) |
+| Teto de cota antecipado | `ai-kit.toml`, `[quota] stop_at_percent` | 85% da janela de 5 horas (o limite semanal não entra, C49); checado antes de cada etapa, só quando a medição existir (C47) |
 | Teto de custo por mudança, a preço de lista, somado pelo `kit` | `ai-kit.toml`, `[budget] max_cost_usd` | US$ 15 (cerca de 3× a meta de M1; suposição) |
 | Tamanho do diff (a partir do M4) | `ai-kit.toml`, `[gates] max_diff_lines` | a definir no M4; o legacy usava cerca de 400 linhas, sem dado próprio, e no rpf micro-tickets chegaram a 40,6% do gasto, então o limite não pode empurrar para mudanças pequenas demais |
 
@@ -167,7 +167,7 @@ O prompt da etapa de spec pede uma seção `## Code seams` na `spec.md`: os arqu
 
 ### Teto de cota antecipado (C47)
 
-Antes de cada etapa, o `kit` lê o último uso da assinatura que tiver: para o Claude, o evento de limite do modo headless ou, se a porcentagem não vier nele, nada (o endpoint não documentado que a linha de status usa fica de fora, por ser frágil). Se o uso passar de `stop_at_percent` na janela de 5 horas ou no limite semanal, a etapa não começa e a mudança vai para `waiting-quota`. Sem medição, o `kit` registra em `metrics.json` que o teto de cota não está ativo, e vale só o teto de US$ 15. Uma chamada já iniciada não é interrompida pelo teto de cota.
+Antes de cada etapa, o `kit` lê o último uso da assinatura que tiver: para o Claude, o evento de limite do modo headless ou, se a porcentagem não vier nele, nada (o endpoint não documentado que a linha de status usa fica de fora, por ser frágil). Se o uso passar de `stop_at_percent` na janela de 5 horas, a etapa não começa (o limite semanal não entra: C49, decisão do Leo em 2026-12-17) e a mudança vai para `waiting-quota`. Sem medição, o `kit` registra em `metrics.json` que o teto de cota não está ativo, e vale só o teto de US$ 15. Uma chamada já iniciada não é interrompida pelo teto de cota.
 
 ### Verificador e injeção (C34, R32)
 

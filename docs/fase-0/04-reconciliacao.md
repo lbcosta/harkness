@@ -259,3 +259,13 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 | # | Problema | Evidência | Decisão do Leo | Afeta |
 |---|---|---|---|---|
 | C48 | O roadmap amarrava o produto do M2 ao do M5 (produto novo), e o PRD punha "projeto existente" fora de escopo sem dizer por quê. Um produto novo no M2 exigiria definir o produto e ter o template, que só chega no M3. O roadmap também não dizia onde o `kit` vive no M2 | Roadmap, linha "Pendente com o Leo"; PRD, "Fora de escopo"; ADR 0005 (o kit nasce junto da primeira mudança real); `template/` ainda não existe | **Adotada:** o `kit` do M2 é construído no Harkness e instalado à mão num projeto existente pequeno (o imagin3d). O fora de escopo do PRD passa a valer para a adoção como caminho suportado, com exceção do banco de prova do M2. O M5 continua com um produto novo, a escolher antes dele. As métricas do M2 ficam fora da comparação com a linha de base | Roadmap (M2 e pendências), PRD (fora de escopo), plano de medição, painel |
+
+## Adendo: teto de cota só na janela de 5 horas (C49)
+
+> Acrescentado em 2026-12-17, durante a fatia 5 do M2 (thread "Construir o kit mínimo do M2"). **Decidido pelo Leo em 2026-12-17.**
+
+| # | Ajuste | Evidência | Decisão do Leo | Afeta |
+|---|---|---|---|---|
+| C49 | Revisa o C47: o teto de cota antecipado (`stop_at_percent`, 85%) vale só para a janela de 5 horas; o limite semanal sai da checagem | Decisão do Leo, sem medição nova. Os spikes mostraram que as duas janelas são legíveis nos dois fornecedores ([resultado](../sdlc/ai-kit/anexos/spikes-m1.md)), então a escolha não vem de falta de medição | **Adotada** | R6; design técnico (limites e teto de cota); `kit` (fatia 5). Plano de medição: sem mudança, M5 continua somando toda espera por cota |
+
+**Consequência a acompanhar:** com o limite semanal fora do teto, uma mudança pode começar uma etapa perto do fim da cota semanal; se a cota acabar no meio da chamada, a etapa falha e conta tentativa, como qualquer falha. Como o `claude -p` informa a cota esgotada ainda não foi visto (fatia 6).

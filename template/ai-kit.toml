@@ -11,7 +11,7 @@ max_cost_usd = 15
 
 [quota]
 # A step does not start while subscription usage is above this share of the
-# 5-hour window or of the weekly limit, when usage can be read (R6).
+# 5-hour window, when usage can be read (R6). The weekly limit is not checked.
 stop_at_percent = 85
 
 [verify]
