@@ -1,6 +1,6 @@
 # 0014. O verificador só bloqueia por achado objetivo, no máximo duas vezes
 
-- **Status:** proposto (2026-12-17)
+- **Status:** aceito (2026-12-17, Leo)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C31, C34, C40, C43; PRD R5, R6, R32, CA5b, CA6, CA31. Evidência do `lbcosta/rpf-project` (ADR 0018 e 0019 daquele repositório, `docs/agents/communication.md`).
 
 ## Contexto

@@ -1,6 +1,6 @@
 # 0009. Parar antes do merge quando a mudança toca governança, CI ou dependências
 
-- **Status:** proposto (2026-12-17)
+- **Status:** aceito (2026-12-17, Leo)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C19 (comparativo com o workflow do ai-kit-legacy, IDE-01); PRD R29, CA28. Complementa a [ADR 0006](0006-humano-aprova-a-spec.md).
 
 ## Contexto

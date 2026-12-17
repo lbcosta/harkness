@@ -1,6 +1,6 @@
 # 0013. Sem teto de linhas para o kit
 
-- **Status:** proposto (2026-12-17)
+- **Status:** aceito (2026-12-17, Leo)
 - **Origem:** decisão do Leo em 2026-12-17, na revisão do design técnico. Substitui o último item da decisão da [ADR 0005](0005-provar-antes-de-adicionar.md).
 
 ## Contexto

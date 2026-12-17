@@ -1,6 +1,6 @@
 # 0010. Mudança verificada só pelo reserva espera a conferência do Gemini
 
-- **Status:** proposto (2026-12-17)
+- **Status:** aceito (2026-12-17, Leo)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C20 (IDE-02); PRD R3, CA3b. Altera a exceção de cota da [ADR 0002](0002-verificador-obrigatorio-de-outro-fornecedor.md).
 
 ## Contexto

@@ -1,6 +1,6 @@
 # 0012. O ai-kit é escrito em inglês
 
-- **Status:** proposto (2026-12-17)
+- **Status:** aceito (2026-12-17, Leo)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C38 (IDE-20), decidido pelo Leo em 2026-12-16 contra a recomendação de decidir antes do M3; PRD R33, CA32.
 
 ## Contexto

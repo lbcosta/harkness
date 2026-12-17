@@ -1,6 +1,6 @@
 # 0011. Isolamento mínimo no laço do kit; só o kit faz push e merge
 
-- **Status:** proposto (2026-12-17)
+- **Status:** aceito (2026-12-17, Leo)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C21 (IDE-03); PRD R30, R27, CA29. Exceção a D1 (`research/01-landscape/decisoes.md`, no `lbcosta/harkness-research`).
 
 ## Contexto

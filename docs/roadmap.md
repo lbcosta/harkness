@@ -1,6 +1,6 @@
 # Roadmap do Harkness
 
-> Passo 5 da Fase 0; revisado em 2026-12-17 com C19–C47 ([reconciliação](fase-0/04-reconciliacao.md)), **aguardando a revisão do Leo**. Roadmap com marcos, sem datas (decisão do Leo). Cada marco só começa quando o anterior fechou com evidência ([ADR 0005](adr/0005-provar-antes-de-adicionar.md)). Os requisitos citados são do [PRD](sdlc/ai-kit/02-prd.md).
+> Passo 5 da Fase 0; revisado em 2026-12-17 com C19–C47 ([reconciliação](fase-0/04-reconciliacao.md)); **aprovado pelo Leo em 2026-12-17**. Roadmap com marcos, sem datas (decisão do Leo). Cada marco só começa quando o anterior fechou com evidência ([ADR 0005](adr/0005-provar-antes-de-adicionar.md)). Os requisitos citados são do [PRD](sdlc/ai-kit/02-prd.md).
 
 | Fase | Marco | Entrega | Requisitos | Critério de saída |
 |---|---|---|---|---|
