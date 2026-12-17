@@ -25,7 +25,10 @@ class Forge:
         return result.stdout.strip()
 
     def push(self, branch):
-        git(self.root, "push", "--quiet", "-u", "origin", branch)
+        try:
+            git(self.root, "push", "--quiet", "-u", "origin", branch)
+        except ChangeError as error:
+            raise ChangeError(push_hint(str(error))) from None
 
     def open_and_merge(self, branch, base, title, body):
         url = self._gh("pr", "create", "--base", base, "--head", branch,
@@ -52,3 +55,13 @@ def diff_excerpts(root, base, exclude):
         elif current is not None and not line.startswith(("+++", "---", "index ")):
             current.append(line)
     return ["\n".join(h[:EXCERPT_LINES]) for h in hunks[:MAX_EXCERPTS]]
+
+
+def push_hint(message):
+    # GitHub refuses commits made with a private e-mail (GH007). The kit does
+    # not change the user's git identity; it says how to fix it.
+    if "GH007" in message or "email privacy" in message:
+        return (message + "\nThe commits use a private e-mail. Set the noreply address in this "
+                "clone: git config user.email <id>+<login>@users.noreply.github.com "
+                "(GitHub, Settings, Emails), then run the kit again.")
+    return message
