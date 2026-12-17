@@ -251,3 +251,11 @@ Decidido pelo Leo em 2026-12-16. Onde não há nota, vale a recomendação do it
 - **PRD:** R5 (achados bloqueantes e notas), R6 (2 reprovações e teto de cota), R8 (saída enxuta), R9 (modelo e esforço), R23 (seams na spec), com os critérios de aceite.
 - **Design técnico:** limites (C40, C47), taxonomia (C43), seams (C41), saída dos portões (C44), reverificação (C45), chamadas (C46), spikes (C47).
 - **Roadmap:** C40, C41, C43–C46 no M2; C47 depende de S1 e S2 (M1) e entra no M2 se a medição existir.
+
+## Adendo: banco de prova do M2 (C48)
+
+> Acrescentado em 2026-12-17, na escolha do produto do M2 (thread "Escolher a primeira mudança no imagin3d"). O Leo escolheu o `lbcosta/imagin3d` e perguntou como aplicar o ai-kit num produto se ele ainda não existe, e como testar num escopo pequeno se o PRD não aceita um projeto existente. **Aceito pelo Leo em 2026-12-17.**
+
+| # | Problema | Evidência | Decisão do Leo | Afeta |
+|---|---|---|---|---|
+| C48 | O roadmap amarrava o produto do M2 ao do M5 (produto novo), e o PRD punha "projeto existente" fora de escopo sem dizer por quê. Um produto novo no M2 exigiria definir o produto e ter o template, que só chega no M3. O roadmap também não dizia onde o `kit` vive no M2 | Roadmap, linha "Pendente com o Leo"; PRD, "Fora de escopo"; ADR 0005 (o kit nasce junto da primeira mudança real); `template/` ainda não existe | **Adotada:** o `kit` do M2 é construído no Harkness e instalado à mão num projeto existente pequeno (o imagin3d). O fora de escopo do PRD passa a valer para a adoção como caminho suportado, com exceção do banco de prova do M2. O M5 continua com um produto novo, a escolher antes dele. As métricas do M2 ficam fora da comparação com a linha de base | Roadmap (M2 e pendências), PRD (fora de escopo), plano de medição, painel |
