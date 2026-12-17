@@ -1,6 +1,6 @@
 # 0002. Verificador obrigatório, de outro fornecedor
 
-- **Status:** aceito (2026-12-16, Leo: C4 e a exceção de cota)
+- **Status:** aceito (2026-12-16, Leo: C4 e a exceção de cota); a exceção de cota é complementada pela [ADR 0010](0010-verificacao-do-reserva-espera-o-gemini.md)
 - **Origem:** [reconciliação](../fase-0/04-reconciliacao.md) C4; PRD R3, R4, R25.
 
 ## Contexto

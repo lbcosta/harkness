@@ -12,3 +12,9 @@ Decisões de arquitetura do projeto de desenvolvimento do kit e do produto ai-ki
 | [0006](0006-humano-aprova-a-spec.md) | O humano aprova a spec | aceito |
 | [0007](0007-programa-kit-orquestra-o-laco.md) | Um programa determinístico orquestra o laço | aceito |
 | [0008](0008-checar-adrs-contra-regras.md) | Checar ADRs contra as regras em vigor | aceito |
+| [0009](0009-parar-antes-do-merge-por-caminho.md) | Parar antes do merge quando a mudança toca governança, CI ou dependências | proposto |
+| [0010](0010-verificacao-do-reserva-espera-o-gemini.md) | Mudança verificada só pelo reserva espera a conferência do Gemini | proposto |
+| [0011](0011-isolamento-minimo-no-laco.md) | Isolamento mínimo no laço do kit; só o kit faz push e merge | proposto |
+| [0012](0012-ai-kit-em-ingles.md) | O ai-kit é escrito em inglês | proposto |
+| [0013](0013-sem-teto-de-linhas-para-o-kit.md) | Sem teto de linhas para o kit | proposto |
+| [0014](0014-verificador-bloqueia-por-achado-objetivo.md) | O verificador só bloqueia por achado objetivo, no máximo duas vezes | proposto |
