@@ -28,4 +28,3 @@
 | Questão | Prazo |
 |---|---|
 | Qual produto real recebe a mudança de M2 e depois vira o produto de M5 | Antes de começar M2 |
-| Merge do PR 3 (revisão com C19–C47) | Antes de começar M1 |
