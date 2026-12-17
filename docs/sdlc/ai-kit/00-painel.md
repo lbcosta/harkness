@@ -29,10 +29,11 @@
 | 2026-12-17 | 3 | Adendo C40–C47 aceito: 2 reprovações por mudança, seams na spec, só achados com código reprovam, saída enxuta dos portões, reverificação incremental, modelo e esforço fixados, teto de cota de 85% quando houver medição; turnos mantidos | Leo |
 | 2026-12-17 | 3 | Gate da fase 3 (retorno): design técnico com C19–C47 e taxonomia aprovados | Leo |
 | 2026-12-17 | 3 | ADRs 0009–0014 e roadmap revisado aceitos; merge do PR 3 | Leo |
+| 2026-12-17 | 4 | Verificador sem limite de turnos, só com o de 30 minutos: o AGY não oferece limite de turnos (spike S1) | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
-- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Em aberto: limite de turnos do verificador, que o AGY não tem, e dois pré-requisitos no WSL (sandbox do Claude Code e AGY).
+- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Em aberto: o `agy` do WSL vem de um snap da comunidade, não do Google.
 - Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos

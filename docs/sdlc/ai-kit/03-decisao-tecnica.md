@@ -122,14 +122,14 @@ Revistos no primeiro bloco de 10 PRs. Valores decididos pelo Leo (2026-12-16 e 2
 | Limite | Onde | Valor inicial |
 |---|---|---|
 | Escritor: turnos e tempo por chamada | `route.toml`, etapa `write` | 60 turnos, 60 min |
-| Verificador: turnos e tempo por chamada | `route.toml`, etapa `verify` | 30 turnos, 30 min |
+| Verificador: tempo por chamada (o AGY não tem limite de turnos, S1) | `route.toml`, etapa `verify` | 30 min |
 | Spec: turnos e tempo por chamada | `route.toml`, etapa `spec` | 20 turnos, 30 min |
 | Reprovações da verificação por mudança | `route.toml`, etapa `verify`, `max_rejections` | 2: na segunda, a mudança para e abre a issue, sem terceira rodada de escrita (C40). Falhas de portão contam à parte, pelo limite de tentativas do escritor |
 | Teto de cota antecipado | `ai-kit.toml`, `[quota] stop_at_percent` | 85% da janela de 5 horas ou do limite semanal, o que vier primeiro; checado antes de cada etapa, só quando a medição existir (C47) |
 | Teto de custo por mudança, a preço de lista, somado pelo `kit` | `ai-kit.toml`, `[budget] max_cost_usd` | US$ 15 (cerca de 3× a meta de M1; suposição) |
 | Tamanho do diff (a partir do M4) | `ai-kit.toml`, `[gates] max_diff_lines` | a definir no M4; o legacy usava cerca de 400 linhas, sem dado próprio, e no rpf micro-tickets chegaram a 40,6% do gasto, então o limite não pode empurrar para mudanças pequenas demais |
 
-Os limites de turnos não foram reduzidos (C42): turnos não limitam o falso bloqueio, rodadas sim. Turnos: `claude -p --max-turns`; para o AGY, o equivalente entra no S1. Tempo: o `kit` mata o processo ao estourar. Se a soma de custo chegar ao teto, a mudança para antes da próxima chamada.
+Os limites de turnos não foram reduzidos (C42): turnos não limitam o falso bloqueio, rodadas sim. Turnos: `claude -p --max-turns`; o AGY não tem equivalente (S1), e no verificador vale só o limite de tempo (Leo, 2026-12-17). Tempo: o `kit` mata o processo ao estourar. Se a soma de custo chegar ao teto, a mudança para antes da próxima chamada.
 
 ### Aviso ao humano (C33)
 

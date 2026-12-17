@@ -1,6 +1,6 @@
 # Resultado dos spikes do M1 (S1 e S2)
 
-> Rodados em 2026-12-17 na máquina do Leo, com assinaturas, sem chave de API. Roteiro: [design técnico, seção Spikes](../03-decisao-tecnica.md#spikes) (C26). Os fatos abaixo foram observados nas versões indicadas; as consequências são **propostas**, ainda sem decisão do Leo.
+> Rodados em 2026-12-17 na máquina do Leo, com assinaturas, sem chave de API. Roteiro: [design técnico, seção Spikes](../03-decisao-tecnica.md#spikes) (C26). Os fatos abaixo foram observados nas versões indicadas; as consequências são **propostas**, ainda sem decisão do Leo, salvo onde indicado.
 
 **Resumo:** S1 passou. O AGY roda sem terminal, aceita restrição de escrita e de comandos, reporta tokens e informa a cota; só não tem limite de turnos. S2 passou. O Claude Code reporta uso, negações, motivo de parada e a porcentagem das duas janelas de cota. O teto antecipado (C47) **tem medição** nos dois fornecedores.
 
@@ -57,12 +57,14 @@
 |---|---|
 | Verificador só leitura (C21, R30) | Passar as regras de negação em toda chamada. A cópia descartável da branch deixa de ser necessária como plano principal |
 | Negações do AGY (C26) | Usar `stream-json` e procurar passos com `state: ERROR`, em vez de ler só o stderr |
-| Limite do verificador (C27) | Os 30 turnos não têm equivalente no AGY. Opções: valer só o limite de 30 min, ou o `kit` contar os passos no `stream-json` e matar o processo |
+| Limite do verificador (C27) | **Decidido pelo Leo em 2026-12-17:** só o limite de 30 min, porque os 30 turnos não têm equivalente no AGY |
 | M1 da verificação (C29) | A verificação entra em M1, com os tokens do AGY. Exceção a registrar como lacuna: chamada que estoura o tempo |
 | Teto antecipado (C47) | Ligar no M2: `agy usage --json` para o Gemini e `/usage` para o Claude, com o `rate_limit_event` como segunda fonte. Se o texto do `/usage` não puder ser lido, vale a regra atual: registrar que o teto não está ativo |
 
 ## Pré-requisitos do ambiente
 
-- **Sandbox do Claude Code no WSL:** `bwrap` e `socat` não foram encontrados no Ubuntu. O design depende desse sandbox para o escritor (C21), então isso precisa ser resolvido antes do M2.
-- **AGY no WSL:** não há `agy` no PATH do Ubuntu, só o `agy.exe` do Windows. Ou se instala o AGY no Ubuntu, ou o `kit` contorna a armadilha 2.
+Na hora dos spikes, faltavam `bwrap`, `socat` e um `agy` do Linux. Conferido depois, no mesmo dia:
+
+- **Sandbox do Claude Code no WSL:** `bwrap` 0.9.0 e `socat` 1.8.0.0 instalados. O `bwrap` abriu um sandbox sem rede com sucesso. O sandbox do próprio Claude Code ainda não foi exercitado.
+- **AGY no WSL:** há um `agy` 1.5.30 com login, e `agy usage` funcionou a partir de uma pasta do Linux. Ele vem do snap `antigravity-cli`, um pacote da comunidade, não do Google, com confinamento estrito. O instalador oficial põe o binário em `~/.local/bin/agy`. **Pendente:** decidir se troca pelo oficial e repetir ali o teste de só leitura.
 - O Python do Ubuntu é o 3.12.3, que já traz `tomllib`.
