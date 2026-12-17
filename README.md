@@ -18,20 +18,20 @@ O coração do ai-kit é o `kit`, um programa em Python só com a biblioteca pad
 
 ```mermaid
 flowchart LR
-    I[Intenção] --> S[Spec<br/>Claude]
+    I[Intenção] --> S[Spec<br/>agente]
     S --> A{Aprovação<br/>humana}
-    A --> W[Escritor<br/>Claude]
+    A --> W[Escritor<br/>agente]
     W --> G[Portões<br/>locais]
     G -- falha --> W
-    G --> V[Verificador<br/>Gemini via AGY]
+    G --> V[Verificador<br/>independente]
     V -- achado objetivo --> W
     V --> M[Push, PR<br/>e merge]
 ```
 
-- **Spec:** o Claude escreve `changes/NNN/spec.md`, com os pontos do código que a mudança toca.
+- **Spec:** um agente escreve `changes/NNN/spec.md`, com os pontos do código que a mudança toca.
 - **Aprovação:** uma pessoa aprova a spec com `kit approve NNN`; sem isso, nada é escrito ([ADR 0006](docs/adr/0006-humano-aprova-a-spec.md)).
-- **Escritor e portões:** o Claude implementa, e os comandos de `ai-kit.toml` (build, testes, segredos) precisam passar.
-- **Verificador:** o Gemini, pelo AGY, revisa a mudança e só reprova por achado objetivo, no máximo duas vezes ([ADR 0002](docs/adr/0002-verificador-obrigatorio-de-outro-fornecedor.md), [ADR 0014](docs/adr/0014-verificador-bloqueia-por-achado-objetivo.md)).
+- **Escritor e portões:** o agente escritor implementa, e os comandos de `ai-kit.toml` (build, testes, segredos) precisam passar.
+- **Verificador:** um modelo de outra família, de preferência de outro fornecedor, revisa a mudança e só reprova por achado objetivo, no máximo duas vezes ([ADR 0002](docs/adr/0002-verificador-obrigatorio-de-outro-fornecedor.md), [ADR 0014](docs/adr/0014-verificador-bloqueia-por-achado-objetivo.md)).
 - **Integração:** o `kit` faz push, abre o PR e faz o merge; para antes do merge quando a mudança toca governança, CI ou dependências ([ADR 0009](docs/adr/0009-parar-antes-do-merge-por-caminho.md), [ADR 0011](docs/adr/0011-isolamento-minimo-no-laco.md)).
 
 Cada mudança grava suas métricas em `changes/NNN/metrics.json` ([ADR 0003](docs/adr/0003-medir-mudancas-reais-no-repositorio.md)). As etapas, os modelos e os limites ficam em [`template/route.toml`](template/route.toml); os portões, em [`template/ai-kit.toml`](template/ai-kit.toml).
@@ -47,7 +47,7 @@ python3 -m kit approve NNN        # registra a aprovação humana da spec
 | Marco | Situação |
 |---|---|
 | Fase 0 · M0. Produto definido | Concluído |
-| M1. Spikes do `claude -p` e do AGY | Fechado ([resultado](docs/sdlc/ai-kit/anexos/spikes-m1.md)) |
+| M1. Spikes das CLIs dos agentes | Fechado ([resultado](docs/sdlc/ai-kit/anexos/spikes-m1.md)) |
 | M2. Uma mudança real pelo laço | Fechado em 2026-12-17: a câmera do [`lbcosta/imagin3d`](https://github.com/lbcosta/imagin3d), banco de prova do laço, foi da intenção ao merge pelo `kit` ([evidência](docs/sdlc/ai-kit/04-versao-em-homologacao.md)) |
 | M3. Template publicável | A começar |
 
