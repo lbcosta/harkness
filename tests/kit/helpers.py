@@ -93,3 +93,28 @@ def approved_change(test, project=None, spec_cost=0.1, answers=()):
     runner.advance("1")
     runner.approve("1", "Leo")
     return root, runner, path
+
+
+def report_text(findings=(), notes=()):
+    import json
+    return "Here is my report.\n```json\n" + json.dumps(
+        {"findings": list(findings), "notes": list(notes)}) + "\n```\n"
+
+
+def agy_answer(text=None, status="SUCCESS", exit_code=0, denied=False, files=None,
+               input_tokens=1000, output_tokens=200, sleep=0):
+    import json
+    events = [{"type": "step", "tool": "read_file", "state": "DONE"}]
+    if denied:
+        events.append({"type": "step", "tool": "write_file", "state": "ERROR",
+                       "message": "Matches user-configured deny rule"})
+    events.append({"status": status, "finished_reason": "stop",
+                   "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens,
+                             "total_tokens": input_tokens + output_tokens},
+                   "response": report_text() if text is None else text})
+    return {"stdout": "\n".join(json.dumps(e) for e in events), "exit": exit_code,
+            "files": files or {}, "sleep": sleep}
+
+
+def finding(code="code:defect", summary="wrong"):
+    return {"code": code, "file": "src/a.py", "line": 3, "summary": summary, "evidence": "e"}

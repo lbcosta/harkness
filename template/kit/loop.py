@@ -6,10 +6,11 @@ by an agent, so a step cannot be skipped or run out of order.
 
 import hashlib
 import os
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kit import agents
+from kit import agents, report
 from kit.gates import run_gates
 from kit.change import ChangeError, git
 from kit.state import Change
@@ -58,27 +59,60 @@ class Runner:
                     # CA22: nothing is built without an approved spec.
                     raise ChangeError(f"change {change.id} has no valid approval; run `kit approve {change.id}`")
                 return self._build(change)
+            elif state == "waiting-verifier":
+                self._recheck_with_gemini(change)
+                if change.state != "in-progress":
+                    return change.state
             else:
                 return state
             if change.state in ("waiting-approval", "stopped"):
                 return change.state
 
-    def approve(self, change_id, approver):
+    def approve(self, change_id, approver, false_blocks=()):
         change = self._open(change_id)
-        if change.state != "waiting-approval":
-            raise ChangeError(f"change {change.id} is {change.state}; there is nothing to approve")
-        spec = change.path(SPEC_FILE)
         now = self.clock()
-        # The approval names the exact spec it approves: a spec edited after
-        # the approval no longer matches, and the build refuses it.
-        change.path(APPROVAL_FILE).write_text(
-            f"# Approval of change {change.id}\n\n"
-            f"- approved by: {approver}\n"
-            f"- at: {now.isoformat()}\n"
-            f"- spec sha256: {sha256(spec)}\n",
-            encoding="utf-8")
-        change.set_state("in-progress", now)
-        self._commit(change, [change.relative(APPROVAL_FILE)], f"change {change.id}: spec approved")
+        if false_blocks:
+            return self._mark_false_blocks(change, approver, false_blocks)
+        if change.state == "waiting-approval":
+            spec = change.path(SPEC_FILE)
+            # The approval names the exact spec it approves: a spec edited after
+            # the approval no longer matches, and the build refuses it.
+            change.path(APPROVAL_FILE).write_text(
+                f"# Approval of change {change.id}\n\n"
+                f"- approved by: {approver}\n"
+                f"- at: {now.isoformat()}\n"
+                f"- spec sha256: {sha256(spec)}\n",
+                encoding="utf-8")
+            change.set_state("in-progress", now)
+            self._commit(change, [change.relative(APPROVAL_FILE)], f"change {change.id}: spec approved")
+            return change.state
+        if change.state in ("waiting-verifier", "waiting-human"):
+            # A human lets the merge go on: after the wait for the Gemini check
+            # (R3) or because the change touches a reviewed path (R29).
+            name = f"merge-approval-{change.round}.md"
+            change.path(name).write_text(
+                f"# Merge approval of change {change.id}\n\n"
+                f"- approved by: {approver}\n- at: {now.isoformat()}\n"
+                f"- state approved: {change.state}\n- commit: {git(self.root, 'rev-parse', 'HEAD')}\n",
+                encoding="utf-8")
+            change.metrics["merge_approved"] = change.state
+            change.metrics["phase"] = "integrate"
+            change.set_state("in-progress", now)
+            self._commit(change, [change.relative(name)], f"change {change.id}: merge approved")
+            return change.state
+        raise ChangeError(f"change {change.id} is {change.state}; there is nothing to approve")
+
+    def _mark_false_blocks(self, change, approver, false_blocks):
+        known = {f["id"] for v in change.metrics.get("verifications", []) for f in v["findings"]}
+        unknown = sorted(set(false_blocks) - known)
+        if unknown:
+            raise ChangeError(f"unknown findings: {', '.join(unknown)}")
+        marks = change.metrics.setdefault("false_blocks", [])
+        for finding in false_blocks:
+            marks.append({"finding": finding, "code": "verifier:false-block",
+                          "by": approver, "at": self.clock().isoformat()})
+        change.save()
+        self._commit(change, [], f"change {change.id}: verifier:false-block {', '.join(false_blocks)}")
         return change.state
 
     # ---- steps --------------------------------------------------------
@@ -127,7 +161,9 @@ class Runner:
 
     def _write(self, change):
         step = self.config.step("write")
-        attempts = len(change.calls("write"))
+        # Gate failures count against the writer's attempts in this round;
+        # verifier rejections count apart, against max_rejections (C40).
+        attempts = len(change.calls("write", this_round=True))
         if attempts >= step["max_attempts"]:
             # CA6: no call beyond the limit.
             last = change.metrics.get("feedback") or "none"
@@ -189,10 +225,159 @@ class Runner:
                      + ("passed" if run.passed else "failed"))
 
     def _verify(self, change):
-        raise ChangeError("the verify step is not implemented yet")
+        step = self.config.step("verify")
+        if change.metrics.get("verify_attempts", 0) >= step["max_attempts"]:
+            return self._stop(change, f"no usable verification after {step['max_attempts']} attempts: "
+                                      f"{change.metrics.get('verify_problem', '')}")
+        if self._over_budget(change):
+            return self._stop_for_budget(change)
+        prompt = self._verify_prompt(change)
+        result = self._call_gemini(change, step, prompt)
+        verifier = "gemini"
+        if not result.ok:
+            # Gemini quota gone or AGY failed: the fallback verifies (R3), and
+            # the merge will wait for Gemini (C20).
+            result = self._call_fallback(change, step, prompt)
+            verifier = "fallback"
+        self._conclude_verification(change, step, result, verifier)
+
+    def _recheck_with_gemini(self, change):
+        step = self.config.step("verify")
+        if self._over_budget(change):
+            return self._stop_for_budget(change)
+        result = self._call_gemini(change, step, self._verify_prompt(change))
+        if result.ok:
+            change.set_state("in-progress", self.clock())
+            return self._conclude_verification(change, step, result, "gemini")
+        waited = self.clock() - datetime.fromisoformat(change.metrics["waiting_verifier_since"])
+        hours = self.config.project["verify"]["fallback_merge_wait_hours"]
+        if waited.total_seconds() >= hours * 3600 and not change.metrics.get("verifier_wait_expired"):
+            # Past the wait, a human decides with `kit approve` (R3, CA3b).
+            change.metrics["verifier_wait_expired"] = self.clock().isoformat()
+            self._notify(change, f"verified only by the fallback; no Gemini check after {hours} h")
+        change.save()
+        self._commit(change, [], f"change {change.id}: still waiting for the Gemini check")
+
+    def _verify_prompt(self, change):
+        base = self.config.project["merge"]["base_branch"]
+        folder = change.path(f"verify/round-{change.round}")
+        folder.mkdir(parents=True, exist_ok=True)
+        exclude = f":(exclude){change.relative('')}/"
+        (folder / "full.diff").write_text(
+            git(self.root, "diff", f"{base}...HEAD", "--", ".", exclude, strip=False), encoding="utf-8")
+        incremental = ""
+        previous = change.metrics.get("verifications", [])
+        if previous:
+            # From the second round on, the verifier gets its last report and
+            # the diff since the commit it verified (C45).
+            last = previous[-1]
+            (folder / "since-last.diff").write_text(
+                git(self.root, "diff", last["commit"], "HEAD", "--", ".", exclude, strip=False),
+                encoding="utf-8")
+            incremental = (f"- your previous report: `{last['report']}`\n"
+                           f"- what changed since you verified: `{change.relative(f'verify/round-{change.round}/since-last.diff')}`\n"
+                           "Check first that your previous findings are fixed.\n")
+        self._commit(change, [change.relative(f"verify/round-{change.round}")],
+                     f"change {change.id}: verification input, round {change.round}")
+        return render(
+            "verify", change_id=change.id,
+            intent_path=change.relative("intent.md"),
+            spec_path=change.relative(SPEC_FILE),
+            gates_path=change.relative(GATES_FILE),
+            diff_path=change.relative(f"verify/round-{change.round}/full.diff"),
+            incremental=incremental)
+
+    def _call_gemini(self, change, step, prompt):
+        prices = self.config.project.get("prices", {}).get(f"{step['model']}-{step['effort']}") \
+            or self.config.project.get("prices", {}).get(step["model"])
+        result = agents.call_agy(self.root, prompt, step["model"], step["effort"],
+                                 step["timeout_minutes"], prices=prices, env=self.env)
+        return self._after_verifier_call(change, result)
+
+    def _call_fallback(self, change, step, prompt):
+        result = agents.call_claude(self.root, prompt, step["fallback_model"], step["fallback_effort"],
+                                    step["fallback_max_turns"], ["Read", "Grep", "Glob"],
+                                    step["timeout_minutes"], env=self.env)
+        return self._after_verifier_call(change, result)
+
+    def _after_verifier_call(self, change, result):
+        written = self._changed_files(exclude=[change.relative("metrics.json")])
+        if written:
+            # CA29: a verifier that writes fails, and what it wrote is dropped.
+            self._discard()
+            change.save()
+            result.ok, result.reason = False, f"the verifier wrote files: {', '.join(written)}"
+        change.record_call("verify", change.metrics.get("verify_attempts", 0) + 1, result, self.clock())
+        return result
+
+    def _conclude_verification(self, change, step, result, verifier):
+        findings = notes = None
+        if result.ok:
+            try:
+                findings, notes = report.parse(result.text)
+            except report.ReportError as error:
+                # CA5b: a report outside the taxonomy counts as a verifier attempt.
+                result.ok, problem = False, str(error)
+        else:
+            problem = result.reason
+        if findings is None:
+            change.metrics["verify_attempts"] = change.metrics.get("verify_attempts", 0) + 1
+            change.metrics["verify_problem"] = problem
+            change.save()
+            return self._commit(change, [], f"change {change.id}: verification failed: {problem[:72]}")
+
+        number = len(change.metrics.get("verifications", [])) + 1
+        name = f"verification-{number}.md"
+        label = f"{result.agent}/{result.model} ({verifier})"
+        for index, finding in enumerate(findings, 1):
+            finding["id"] = f"V{number}-F{index}"
+        change.path(name).write_text(report.render(change.id, number, label, findings, notes),
+                                     encoding="utf-8")
+        change.metrics.setdefault("verifications", []).append({
+            "number": number, "round": change.round, "verifier": verifier,
+            "provider": result.provider, "model": result.model,
+            "verdict": "rejected" if findings else "approved",
+            "findings": [{"id": f["id"], "code": f["code"]} for f in findings],
+            "commit": git(self.root, "rev-parse", "HEAD"),
+            "report": change.relative(name),
+        })
+        change.metrics["verify_attempts"] = 0
+        change.metrics.pop("verify_problem", None)
+        paths = [change.relative(name)]
+
+        if any(f["code"] == report.INJECTION for f in findings):
+            # R32: planted instructions stop the change at once, no new round.
+            self._notify(change, "the verifier reported a prompt injection")
+            change.set_state("stopped", self.clock(), reason=f"prompt injection reported in {name}")
+            return self._commit(change, paths, f"change {change.id}: stopped, prompt injection")
+        if findings:
+            change.metrics["rejections"] = change.metrics.get("rejections", 0) + 1
+            if change.metrics["rejections"] >= step["max_rejections"]:
+                # C40: the second rejection stops the change; no third round.
+                self._notify(change, f"rejected {change.metrics['rejections']} times by the verifier")
+                change.set_state("stopped", self.clock(),
+                                 reason=f"rejected {change.metrics['rejections']} times; see {name}")
+                return self._commit(change, paths, f"change {change.id}: stopped after rejections")
+            change.metrics["round"] = change.round + 1
+            change.metrics["feedback"] = change.relative(name)
+            change.metrics["phase"] = "write"
+            change.save()
+            return self._commit(change, paths, f"change {change.id}: verification {number} rejected")
+        if verifier == "fallback":
+            change.metrics["waiting_verifier_since"] = self.clock().isoformat()
+            change.set_state("waiting-verifier", self.clock())
+            return self._commit(change, paths, f"change {change.id}: approved by the fallback, waiting for Gemini")
+        self._next_phase(change, "verify")
+        return self._commit(change, paths, f"change {change.id}: verification {number} approved")
 
     def _integrate(self, change):
         raise ChangeError("the integrate step is not implemented yet")
+
+    def _notify(self, change, why):
+        # The warning issue arrives with the integrate step (slice 5).
+        change.metrics.setdefault("notifications", []).append(
+            {"why": why, "at": self.clock().isoformat()})
+        change.save()
 
     def _over_budget(self, change):
         return change.cost_usd >= self.config.project["budget"]["max_cost_usd"]
@@ -236,11 +421,15 @@ class Runner:
         git(self.root, "clean", "--quiet", "-fd")
 
     def _stop(self, change, reason):
+        self._notify(change, reason)
         change.set_state("stopped", self.clock(), reason=reason)
         self._commit(change, [], f"change {change.id}: stopped")
         return change.state
 
     def _commit(self, change, paths, message, trailers=()):
         git(self.root, "add", change.relative("metrics.json"), *paths)
+        staged = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=self.root)
+        if staged.returncode == 0:
+            return
         body = message + ("\n\n" + "\n".join(trailers) if trailers else "")
         git(self.root, "commit", "--quiet", "-m", body)

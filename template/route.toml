@@ -45,10 +45,15 @@ agent = "agy"
 # effort = "to be decided"
 # The AGY has no turn limit, so verification has only a time limit.
 timeout_minutes = 30
+# Proposal by Claude, pending review: unreadable or failed verifications
+# allowed per round before the change stops.
+max_attempts = 2
 max_rejections = 2
 fallback_agent = "claude"
 # fallback_model = "to be decided; never the writer's model"
 # fallback_effort = "to be decided"
+# The fallback is a Claude model, which has turns: 30, the verifier limit of C27.
+fallback_max_turns = 30
 done_when = "a verification report with no coded finding"
 
 [[steps]]

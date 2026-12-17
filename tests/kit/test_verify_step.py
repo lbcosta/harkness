@@ -1,0 +1,202 @@
+import json
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from tests.kit.helpers import (BASE_PROJECT, agy_answer, approved_change, claude_answer,
+                               fake_calls, finding, git, report_text)
+
+from kit import agents
+from kit.change import ChangeError
+
+CODE = {"src/camera.py": "v1"}
+
+
+def metrics(root):
+    return json.loads((root / "changes/001/metrics.json").read_text())
+
+
+class VerifyStepTests(unittest.TestCase):
+    def build(self, answers, project=BASE_PROJECT):
+        return approved_change(self, project=project, answers=answers)
+
+    def test_gemini_approval_moves_to_integrate(self):
+        root, runner, script = self.build([("claude", claude_answer(files=CODE)),
+                                           ("agy", agy_answer(report_text(notes=["style"])))])
+        with self.assertRaises(ChangeError) as caught:
+            runner.advance("1")
+        self.assertIn("integrate", str(caught.exception))
+        m = metrics(root)
+        self.assertEqual(m["verifications"][0]["verdict"], "approved")
+        # CA4: the record names the verifier's model and provider.
+        self.assertEqual((m["verifications"][0]["provider"], m["verifications"][0]["model"]),
+                         ("google", "gemini-verifier"))
+        report = (root / "changes/001/verification-1.md").read_text()
+        self.assertIn("- style", report)
+
+    def test_agy_is_called_read_only_with_effort_in_the_model_name(self):
+        _, runner, script = self.build([("claude", claude_answer(files=CODE)),
+                                        ("agy", agy_answer())])
+        with self.assertRaises(ChangeError):
+            runner.advance("1")
+        argv = [c for c in fake_calls(script) if c["agent"] == "agy"][0]["argv"]
+        self.assertEqual(argv[argv.index("--model") + 1], "gemini-verifier-low")
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        self.assertIn("write_file(*)", settings["permissions"]["deny"])
+        self.assertIn("command(*)", settings["permissions"]["deny"])
+        self.assertIn("changes/001/verify/round-1/full.diff", argv[1])
+
+    def test_notes_alone_approve(self):
+        # CA5b: a report with notes and no coded finding approves.
+        root, runner, _ = self.build([("claude", claude_answer(files=CODE)),
+                                      ("agy", agy_answer(report_text(notes=["long function"])))])
+        with self.assertRaises(ChangeError):
+            runner.advance("1")
+        self.assertEqual(metrics(root)["phase"], "integrate")
+
+    def test_code_outside_taxonomy_rejects_the_report_and_counts_an_attempt(self):
+        # CA5b
+        bad = agy_answer(report_text([finding(code="style:naming")]))
+        root, runner, _ = self.build([("claude", claude_answer(files=CODE)),
+                                      ("agy", bad), ("agy", bad)])
+        self.assertEqual(runner.advance("1"), "stopped")
+        self.assertIn("not in the taxonomy", metrics(root)["reason"])
+        self.assertNotIn("verifications", metrics(root))
+
+    def test_rejection_returns_to_writer_with_the_report_and_incremental_diff(self):
+        root, runner, script = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(report_text([finding()]))),
+            ("claude", claude_answer(files={"src/camera.py": "v2"})),
+            ("agy", agy_answer())])
+        with self.assertRaises(ChangeError):
+            runner.advance("1")
+        calls = fake_calls(script)
+        self.assertIn("changes/001/verification-1.md", calls[3]["argv"][1])
+        second_verify = calls[4]["argv"][1]
+        self.assertIn("changes/001/verify/round-2/since-last.diff", second_verify)
+        since = (root / "changes/001/verify/round-2/since-last.diff").read_text()
+        self.assertIn("+v2", since)
+        self.assertNotIn("changes/001", since)
+
+    def test_second_rejection_stops_without_a_third_write(self):
+        # CA6 and C40
+        root, runner, script = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(report_text([finding()]))),
+            ("claude", claude_answer(files={"src/camera.py": "v2"})),
+            ("agy", agy_answer(report_text([finding(code="test:weak")]))),
+            ("claude", claude_answer(files={"src/camera.py": "v3"}))])
+        self.assertEqual(runner.advance("1"), "stopped")
+        writes = [c for c in fake_calls(script) if c["agent"] == "claude"]
+        self.assertEqual(len(writes), 3)  # spec + 2 writes
+        self.assertEqual(metrics(root)["rejections"], 2)
+
+    def test_gate_failures_do_not_use_up_attempts_of_the_next_round(self):
+        project = BASE_PROJECT.replace('run = "true"', "run = \"! grep -q bad src/camera.py\"")
+        root, runner, _ = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(report_text([finding()]))),
+            ("claude", claude_answer(files={"src/camera.py": "bad"})),
+            ("claude", claude_answer(files={"src/camera.py": "v2"})),
+            ("agy", agy_answer())], project=project)
+        with self.assertRaises(ChangeError):
+            runner.advance("1")
+        self.assertEqual(metrics(root)["phase"], "integrate")
+
+    def test_prompt_injection_stops_at_once(self):
+        # CA31 and R32
+        root, runner, script = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(report_text([finding(code="security:prompt-injection")])))])
+        self.assertEqual(runner.advance("1"), "stopped")
+        self.assertIn("prompt injection", metrics(root)["reason"])
+        self.assertEqual(len(fake_calls(script)), 3)
+
+    def test_verifier_that_writes_fails_and_its_write_is_dropped(self):
+        # CA29
+        root, runner, _ = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(files={"src/camera.py": "tampered"})),
+            ("claude", claude_answer(text=report_text())),
+        ])
+        runner.advance("1")
+        self.assertEqual(git(root, "show", "HEAD:src/camera.py"), "v1")
+        self.assertIn("wrote files", metrics(root)["calls"][2]["reason"])
+
+    def test_denied_step_in_stream_is_found(self):
+        result = agents.parse_agy_stream(agy_answer(denied=True)["stdout"])
+        self.assertEqual(len(result[1]), 1)
+
+    def test_fallback_approval_waits_for_gemini(self):
+        # CA3: Gemini unavailable, another Claude model verifies; CA3b: no merge yet.
+        root, runner, script = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(status="ERROR", exit_code=1)),
+            ("claude", claude_answer(text=report_text()))])
+        self.assertEqual(runner.advance("1"), "waiting-verifier")
+        fallback = fake_calls(script)[3]["argv"]
+        self.assertEqual(fallback[fallback.index("--model") + 1], "fallback-model")
+        self.assertEqual(fallback[fallback.index("--allowedTools") + 1], "Read,Grep,Glob")
+        self.assertEqual(metrics(root)["verifications"][0]["verifier"], "fallback")
+
+    def test_gemini_check_after_fallback_lets_the_change_go_on(self):
+        root, runner, _ = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(status="ERROR", exit_code=1)),
+            ("claude", claude_answer(text=report_text())),
+            ("agy", agy_answer())])
+        runner.advance("1")
+        with self.assertRaises(ChangeError) as caught:
+            runner.advance("1")
+        self.assertIn("integrate", str(caught.exception))
+
+    def test_wait_past_the_deadline_asks_a_human_once(self):
+        # CA3b
+        root, runner, _ = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(status="ERROR", exit_code=1)),
+            ("claude", claude_answer(text=report_text())),
+            ("agy", agy_answer(status="ERROR", exit_code=1)),
+            ("agy", agy_answer(status="ERROR", exit_code=1))])
+        runner.advance("1")
+        start = runner.clock()
+        runner.clock = lambda: start + timedelta(hours=25)
+        self.assertEqual(runner.advance("1"), "waiting-verifier")
+        self.assertEqual(runner.advance("1"), "waiting-verifier")
+        expired = [n for n in metrics(root)["notifications"] if "24 h" in n["why"]]
+        self.assertEqual(len(expired), 1)
+        self.assertEqual(runner.approve("1", "Leo"), "in-progress")
+        self.assertEqual(metrics(root)["merge_approved"], "waiting-verifier")
+
+    def test_false_block_mark_is_recorded(self):
+        root, runner, _ = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(report_text([finding()]))),
+            ("claude", claude_answer(files={"src/camera.py": "v2"})),
+            ("agy", agy_answer(report_text([finding()])))])
+        runner.advance("1")
+        runner.approve("1", "Leo", false_blocks=["V2-F1"])
+        self.assertEqual(metrics(root)["false_blocks"][0]["code"], "verifier:false-block")
+        with self.assertRaises(ChangeError):
+            runner.approve("1", "Leo", false_blocks=["V9-F9"])
+
+    def test_gemini_cost_uses_the_price_table(self):
+        project = BASE_PROJECT + '\n[prices."gemini-verifier"]\ninput_usd_per_mtok = 2.0\noutput_usd_per_mtok = 10.0\n'
+        root, runner, _ = self.build([("claude", claude_answer(files=CODE)),
+                                      ("agy", agy_answer(input_tokens=1_000_000, output_tokens=100_000))],
+                                     project=project)
+        with self.assertRaises(ChangeError):
+            runner.advance("1")
+        call = [c for c in metrics(root)["calls"] if c["agent"] == "agy"][0]
+        self.assertAlmostEqual(call["cost_usd"], 3.0)
+
+    def test_gemini_without_price_is_marked_cost_unknown(self):
+        root, runner, _ = self.build([("claude", claude_answer(files=CODE)), ("agy", agy_answer())])
+        with self.assertRaises(ChangeError):
+            runner.advance("1")
+        call = [c for c in metrics(root)["calls"] if c["agent"] == "agy"][0]
+        self.assertTrue(call["cost_unknown"])
+
+
+if __name__ == "__main__":
+    unittest.main()

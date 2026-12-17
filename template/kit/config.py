@@ -36,9 +36,9 @@ STEP_KEYS = {
     "write": {"name", "agent", "model", "effort", "max_attempts", "max_turns",
               "timeout_minutes", "allowed_tools", "done_when"},
     # The AGY has no turn limit (spike S1), so verify has only a time limit.
-    "verify": {"name", "agent", "model", "effort", "timeout_minutes",
+    "verify": {"name", "agent", "model", "effort", "timeout_minutes", "max_attempts",
                "max_rejections", "fallback_agent", "fallback_model",
-               "fallback_effort", "done_when"},
+               "fallback_effort", "fallback_max_turns", "done_when"},
     "approve": {"name", "done_when"},
     "gates": {"name", "done_when"},
     "integrate": {"name", "done_when"},
@@ -167,7 +167,8 @@ def _validate_limits(by_name):
     checks = [
         ("spec", "max_attempts"), ("spec", "max_turns"),
         ("write", "max_attempts"), ("write", "max_turns"),
-        ("verify", "max_rejections"),
+        ("verify", "max_attempts"), ("verify", "max_rejections"),
+        ("verify", "fallback_max_turns"),
     ]
     for name in ("spec", "write", "verify"):
         value = by_name[name]["timeout_minutes"]
@@ -214,8 +215,20 @@ def _validate_verifier(write, verify):
             raise ConfigError(f"route.toml: step 'verify' needs a non-empty {key!r}")
 
 
+OPTIONAL_PROJECT_SECTIONS = {"prices"}
+PRICE_KEYS = {"input_usd_per_mtok", "output_usd_per_mtok"}
+
+
 def _validate_project(project):
-    unknown = set(project) - set(PROJECT_KEYS)
+    unknown = set(project) - set(PROJECT_KEYS) - OPTIONAL_PROJECT_SECTIONS
+    # [prices."<model>"] gives the list price of a model whose CLI reports
+    # tokens but no dollars (the AGY). Without it, that cost is recorded as
+    # unknown and left out of the ceiling and of M1.
+    for model, prices in project.get("prices", {}).items():
+        if not isinstance(prices, dict) or set(prices) != PRICE_KEYS:
+            raise ConfigError(f"ai-kit.toml: [prices.\"{model}\"] needs exactly {sorted(PRICE_KEYS)}")
+        if not all(isinstance(v, (int, float)) and v >= 0 for v in prices.values()):
+            raise ConfigError(f"ai-kit.toml: [prices.\"{model}\"] values must be non-negative numbers")
     if unknown:
         raise ConfigError(f"ai-kit.toml: unknown sections {sorted(unknown)}")
     for section, keys in PROJECT_KEYS.items():

@@ -4,7 +4,6 @@ import unittest
 from tests.kit.helpers import (BASE_PROJECT, approved_change, claude_answer, fake_calls,
                                git)
 
-from kit.change import ChangeError
 
 GATED = BASE_PROJECT.replace(
     'commands = [{ name = "test", run = "true" }]',
@@ -56,11 +55,9 @@ class WriteStepTests(unittest.TestCase):
         self.assertIn("\n1\n", log)
 
     def test_gates_passing_move_on_to_verify(self):
-        root, runner, _ = self.build(claude_answer(files={"src/camera.py": "ok"}))
-        with self.assertRaises(ChangeError) as caught:
-            runner.advance("1")
-        self.assertIn("verify", str(caught.exception))
-        self.assertEqual(metrics(root)["phase"], "verify")
+        root, runner, script = self.build(claude_answer(files={"src/camera.py": "ok"}))
+        runner.advance("1")
+        self.assertIn("agy", [c["agent"] for c in fake_calls(script)])
 
     def test_code_commit_names_the_single_writer(self):
         # CA2: the code commits of a change come from one writer.
