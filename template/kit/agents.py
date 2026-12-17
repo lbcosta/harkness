@@ -68,15 +68,15 @@ def _run(argv, cwd, timeout_seconds, env):
 
 def claude_argv(env, prompt, model, effort, max_turns, allowed_tools):
     settings = {
-        # Spike S2 ran with the project's settings only; the sandbox is on in
-        # the loop (R30). Key names to confirm on the real CLI (slice 6).
-        "effortLevel": effort,
+        # The sandbox is on in the loop (R30). Key name to confirm on the
+        # real CLI (slice 6).
         "sandbox": {"enabled": True},
         "permissions": {"deny": CLAUDE_DENIED_TOOLS},
     }
     return [*_command("claude", env), "-p", prompt,
             "--output-format", "json",
             "--model", model,
+            "--effort", effort,
             "--max-turns", str(max_turns),
             "--allowedTools", ",".join(allowed_tools),
             "--disallowedTools", ",".join(CLAUDE_DENIED_TOOLS),

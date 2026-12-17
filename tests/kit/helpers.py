@@ -71,3 +71,25 @@ def fake_calls(script_path):
     if not log.exists():
         return []
     return [json.loads(line) for line in log.read_text().splitlines()]
+
+
+def approved_change(test, project=None, spec_cost=0.1, answers=()):
+    """A repository with change 001 approved and ready to build."""
+    from datetime import datetime, timezone
+
+    from kit import config
+    from kit.change import new_change
+    from kit.loop import Runner
+
+    now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+    root = make_repo(test, project=project or BASE_PROJECT)
+    settings = config.load(root)
+    new_change(root, settings, "Add a camera", now=now)
+    script = {"claude": [claude_answer(cost=spec_cost, files={"changes/001/spec.md": SPEC_TEXT})]}
+    for agent, answer in answers:
+        script.setdefault(agent, []).append(answer)
+    env, path = fake_env(test, root, script)
+    runner = Runner(root, settings, clock=lambda: now, env=env)
+    runner.advance("1")
+    runner.approve("1", "Leo")
+    return root, runner, path
