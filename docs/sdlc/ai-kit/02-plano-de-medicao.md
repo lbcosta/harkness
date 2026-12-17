@@ -1,7 +1,7 @@
 # Plano de medição com meta e prazo · ai-kit
 
 > Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Metas propostas pelo Claude a pedido dele.
-> Revisado em 2026-12-16 com C28 e C29 (passo 6 da Fase 0): M5 e a convenção do Gemini. **Proposta, aguardando a revisão do Leo.**
+> Revisado com C28 e C29 (passo 6 da Fase 0): M5 e a convenção do Gemini; **aprovado pelo Leo em 2026-12-17**.
 > Linha de base escolhida pelo Leo: `rpf-project` e `oroboros-student-hub` ([hipótese](01-hipotese-priorizada.md#hipótese)).
 
 ## O que se compara

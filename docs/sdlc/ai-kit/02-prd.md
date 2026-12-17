@@ -2,7 +2,7 @@
 
 > Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega.
 > Revisado no passo 5 da Fase 0 com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18). Cada linha alterada cita o item que a mudou.
-> Revisado de novo em 2026-12-16 com as decisões do passo 6 (C19–C39), em retorno à fase 2. **Proposta, aguardando a revisão do Leo.**
+> Revisado de novo com as decisões do passo 6 (C19–C39), em retorno à fase 2; **aprovado pelo Leo em 2026-12-17**.
 
 **Hipótese de origem:** [Hipótese priorizada](01-hipotese-priorizada.md)
 
