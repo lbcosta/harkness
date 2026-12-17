@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 4. Implementação — M1 fechado; M2 no `lbcosta/imagin3d`
+**Fase atual:** 4. Implementação — M1 e M2 fechados; M3 a começar
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** o Leo revisa a fatia 1 do M2 (esqueleto e configuração do `kit`); plano em [versão em homologação](04-versao-em-homologacao.md).
+**Próximo passo:** o Leo revisa o que foi feito na ausência dele no M2 (desvios e propostas em [versão em homologação](04-versao-em-homologacao.md)); depois, o plano do M3.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
