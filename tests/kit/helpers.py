@@ -111,17 +111,31 @@ def report_text(findings=(), notes=()):
 
 def agy_answer(text=None, status="SUCCESS", exit_code=0, denied=False, files=None,
                input_tokens=1000, output_tokens=200, sleep=0):
+    """An `agy -p --output-format stream-json` run, in the shape AGY 1.5.32 prints."""
     import json
-    events = [{"type": "step", "tool": "read_file", "state": "DONE"}]
+    events = [{"event": "step_update",
+               "step_update": {"tool": "read_file", "state": "DONE"}}]
     if denied:
-        events.append({"type": "step", "tool": "write_file", "state": "ERROR",
-                       "message": "Matches user-configured deny rule"})
-    events.append({"status": status, "finished_reason": "stop",
-                   "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens,
-                             "total_tokens": input_tokens + output_tokens},
-                   "response": report_text() if text is None else text})
+        events.append({"event": "step_update",
+                       "step_update": {"tool": "write_file", "state": "ERROR",
+                                       "message": "Matches user-configured deny rule"}})
+    events.append({"event": "result", "result": {
+        "status": status, "finished_reason": "stop",
+        "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens,
+                  "total_tokens": input_tokens + output_tokens},
+        "response": report_text() if text is None else text}})
     return {"stdout": "\n".join(json.dumps(e) for e in events), "exit": exit_code,
             "files": files or {}, "sleep": sleep}
+
+
+def agy_usage(five_hour_remaining, weekly_remaining=0.9):
+    """`agy usage --json` in the shape AGY 1.5.32 prints."""
+    return {"stdout": {"command": {"data": {"groups": [{
+        "name": "Gemini models (weekly and 5-hour limits)",
+        "buckets": [
+            {"id": "gemini-5h", "window": "5h", "remaining_fraction": five_hour_remaining},
+            {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": weekly_remaining},
+        ]}]}}}}
 
 
 def finding(code="code:defect", summary="wrong"):

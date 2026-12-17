@@ -48,6 +48,8 @@ class SpecStepTests(unittest.TestCase):
         settings = json.loads(argv[argv.index("--settings") + 1])
         self.assertTrue(settings["sandbox"]["enabled"])
         self.assertIn("Bash(git push:*)", argv[argv.index("--disallowedTools") + 1])
+        # Only the step's tools exist for the agent (the spec step: Read).
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read")
 
     def test_prompt_names_only_the_steps_artifacts(self):
         # CA7: the spec step is pointed at the intent, not at a transcript.

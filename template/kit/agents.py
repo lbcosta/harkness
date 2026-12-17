@@ -68,6 +68,16 @@ def _run(argv, cwd, timeout_seconds, env):
     return process.returncode, stdout, stderr, timed_out, time.monotonic() - started
 
 
+def _tool_names(rules):
+    # "Write(changes/*/spec.md)" is a permission rule for the tool "Write".
+    names = []
+    for rule in rules:
+        name = rule.split("(", 1)[0]
+        if name not in names:
+            names.append(name)
+    return names
+
+
 def claude_argv(env, prompt, model, effort, max_turns, allowed_tools):
     settings = {
         # The sandbox is on in the loop (R30). Key name to confirm on the
@@ -82,6 +92,9 @@ def claude_argv(env, prompt, model, effort, max_turns, allowed_tools):
             "--model", model,
             "--effort", effort,
             "--max-turns", str(max_turns),
+            # Only the step's tools exist for the agent: a tool it sees but is
+            # denied would end the attempt as a denial.
+            "--tools", ",".join(_tool_names(allowed_tools)),
             "--allowedTools", ",".join(allowed_tools),
             "--disallowedTools", ",".join(CLAUDE_DENIED_TOOLS),
             "--setting-sources", "project",
@@ -150,10 +163,12 @@ def agy_argv(env, prompt, model, effort):
 
 
 def parse_agy_stream(stdout):
-    """Returns (final event, denied steps) from the AGY's stream-json output.
+    """Returns (final result, denied steps) from the AGY's stream-json output.
 
-    A denied tool exits 0 with status SUCCESS and an empty stderr; it shows
-    only as a step with state ERROR in the stream (spike S1).
+    Seen on AGY 1.5.32: the result comes as {"event": "result", "result": {...}}
+    and each tool step as {"event": "step_update", "step_update": {...}}. A
+    denied tool exits 0 with status SUCCESS and an empty stderr; it shows only
+    as a step with state ERROR (spike S1).
     """
     final, denied = {}, []
     for line in stdout.splitlines():
@@ -164,10 +179,14 @@ def parse_agy_stream(stdout):
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if event.get("state") == "ERROR":
-            denied.append(event)
-        if "status" in event or "usage" in event:
-            final = event
+        if not isinstance(event, dict):
+            continue
+        kind = event.get("event")
+        body = event.get(kind) if isinstance(event.get(kind), dict) else event
+        if body.get("state") == "ERROR":
+            denied.append(body)
+        if kind == "result" or "status" in body:
+            final = body
     return final, denied
 
 

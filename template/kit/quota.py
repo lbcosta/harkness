@@ -7,7 +7,6 @@ records that (CA6c).
 
 import json
 import os
-import re
 import shlex
 import subprocess
 from datetime import datetime, timezone
@@ -60,22 +59,23 @@ def agy_percent(root, model, env=None):
     return max((1 - r) * 100 for r in readings), "agy usage --json"
 
 
-def _five_hour_fractions(node, model, context=""):
-    # The exact layout of `agy usage --json` was seen only once (spike S1):
-    # remaining_fraction per window and per model group. Read it loosely.
+def _five_hour_fractions(node, model):
+    # Seen on AGY 1.5.32: command.data.groups[].buckets[] with
+    # {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.99}.
+    # Only the bucket's own id and window are read: the labels around it
+    # also name the weekly buckets.
+    family = model.split("-")[0].lower()
     if isinstance(node, dict):
-        labels = context + " " + " ".join(f"{k}={v}" for k, v in node.items() if isinstance(v, str))
         if "remaining_fraction" in node:
-            text = labels.lower()
-            five_hour = re.search(r"five|5[\s_-]*h", text) and not re.search(r"week|seven|7[\s_-]*d", text)
-            family = model.split("-")[0].lower()
-            if five_hour and (family in text or "gemini" not in text):
+            window = str(node.get("window", "")).lower()
+            bucket = str(node.get("id", "")).lower()
+            if window == "5h" and (not bucket or bucket.startswith(family)):
                 yield float(node["remaining_fraction"])
-        for key, value in node.items():
-            yield from _five_hour_fractions(value, model, labels + " " + key)
+        for value in node.values():
+            yield from _five_hour_fractions(value, model)
     elif isinstance(node, list):
         for item in node:
-            yield from _five_hour_fractions(item, model, context)
+            yield from _five_hour_fractions(item, model)
 
 
 def _find(node, key):

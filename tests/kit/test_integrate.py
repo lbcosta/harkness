@@ -2,7 +2,7 @@ import json
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from tests.kit.helpers import (BASE_PROJECT, agy_answer, approved_change, claude_answer,
+from tests.kit.helpers import (BASE_PROJECT, agy_answer, agy_usage, approved_change, claude_answer,
                                fake_calls, finding, git, report_text)
 
 from kit import quota
@@ -138,21 +138,23 @@ class QuotaTests(unittest.TestCase):
         self.assertEqual(runner.advance("1"), "waiting-quota")
 
     def test_gemini_above_ceiling_goes_to_the_fallback(self):
-        usage = {"groups": [{"name": "gemini models", "windows": [
-            {"window": "five_hour", "remaining_fraction": 0.05},
-            {"window": "weekly", "remaining_fraction": 0.9}]}]}
         root, runner, script = approved_change(self, answers=[
             ("claude", claude_answer(files=CODE)),
-            ("agy-usage", {"stdout": usage}),
+            ("agy-usage", agy_usage(0.05)),
             ("claude", claude_answer(text=report_text()))])
         self.assertEqual(runner.advance("1"), "waiting-verifier")
         self.assertNotIn("agy", [c["agent"] for c in fake_calls(script)])
 
-    def test_agy_usage_reads_only_the_five_hour_window(self):
-        data = {"groups": [{"name": "gemini models", "windows": [
-            {"window": "five_hour", "remaining_fraction": 0.4},
-            {"window": "seven_day", "remaining_fraction": 0.01}]}]}
-        self.assertEqual(list(quota._five_hour_fractions(data, "gemini-4-neon")), [0.4])
+    def test_agy_usage_reads_only_the_five_hour_bucket(self):
+        # The group's name mentions "weekly"; only the bucket's id and window count.
+        data = agy_usage(0.99, weekly_remaining=0.01)["stdout"]
+        self.assertEqual(list(quota._five_hour_fractions(data, "gemini-4-neon")), [0.99])
+
+    def test_agy_usage_ignores_other_model_families(self):
+        data = agy_usage(0.99)["stdout"]
+        data["command"]["data"]["groups"][0]["buckets"].append(
+            {"id": "claude-5h", "window": "5h", "remaining_fraction": 0.01})
+        self.assertEqual(list(quota._five_hour_fractions(data, "gemini-4-neon")), [0.99])
 
 
 class PathMatchTests(unittest.TestCase):

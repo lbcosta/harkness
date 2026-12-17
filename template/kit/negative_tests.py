@@ -284,7 +284,8 @@ def ca6_cost_ceiling():
 
 def agy_report(findings=(), status="SUCCESS", exit_code=0):
     text = "```json\n" + json.dumps({"findings": list(findings), "notes": []}) + "\n```"
-    final = {"status": status, "usage": {"input_tokens": 1, "output_tokens": 1}, "response": text}
+    final = {"event": "result", "result": {
+        "status": status, "usage": {"input_tokens": 1, "output_tokens": 1}, "response": text}}
     return {"stdout": json.dumps(final), "exit": exit_code}
 
 
