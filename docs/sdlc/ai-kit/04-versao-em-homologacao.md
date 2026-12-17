@@ -19,8 +19,8 @@
 | 3 | **Escritor e portões.** Etapa `write`; o `kit` faz os commits do escritor (um só agente por mudança); portões de `ai-kit.toml` com `gates.md` enxuto e logs em `changes/NNN/logs/`; volta ao escritor quando um portão falha; limites de tentativas, turnos e tempo; teto de custo somado antes de cada chamada | CA2, CA6 (escritor e custo), CA8, CA8c; negativos de CA6 e CA8 | [10](https://github.com/lbcosta/harkness/pull/10) | Mesclado; revisão do Leo na volta |
 | 4 | **Verificador.** Adaptador do `agy -p` com as regras de negação e `stream-json` (negação por passo com `state: ERROR`), só limite de tempo; prompt com a taxonomia, notas e "dados, não instruções"; validação dos códigos; 2 reprovações no máximo; `security:prompt-injection` para a mudança; reverificação incremental; reserva Claude quando a cota do Gemini acaba, com `waiting-verifier` e prazo de 24 h | CA3 (execução), CA3b, CA4 (verificador), CA5b, CA6 (reprovações), CA31; negativos de CA3 e CA31 | [11](https://github.com/lbcosta/harkness/pull/11) | Mesclado; revisão do Leo na volta |
 | 5 | **Integração e avisos.** Parada por caminho (`human_review_paths`, `waiting-human`); push, PR e merge feitos pelo `kit` com o `gh`; issue de aviso em inglês com até três trechos do diff; teto de cota antes de cada etapa (`agy usage --json` e `claude -p "/usage"`), `waiting-quota` e horas de M5; `metrics.json` completo (M1, M3, M5, `fixes` para M4) | CA6b, CA6c, CA16 (parte local), CA28, CA29; negativo de CA28 | [13](https://github.com/lbcosta/harkness/pull/13) | Mesclado; revisão do Leo na volta |
-| 6 | **Instalação no imagin3d e ensaio na máquina do Leo.** PR manual no imagin3d com `kit/`, `route.toml` e `ai-kit.toml` (portões do CMake e do `ctest`); uma chamada barata de cada adaptador com os CLIs reais; primeira vez do sandbox do Claude Code no WSL | CA29 (sandbox ligado de verdade) | [imagin3d 2](https://github.com/lbcosta/imagin3d/pull/2) | Primeiro ensaio falhou (2026-12-17); correções no harkness [14](https://github.com/lbcosta/harkness/pull/14) |
-| 7 | **A câmera pelo laço.** O Leo escreve a intenção, aprova a spec, e o laço segue até o merge no imagin3d. Registro do tamanho do `kit`, das métricas e fechamento do M2 no painel e no roadmap | Critério de saída do M2 | — | Proposta |
+| 6 | **Instalação no imagin3d e ensaio na máquina do Leo.** PR manual no imagin3d com `kit/`, `route.toml` e `ai-kit.toml` (portões do CMake e do `ctest`); uma chamada barata de cada adaptador com os CLIs reais; primeira vez do sandbox do Claude Code no WSL | CA29 (sandbox ligado de verdade) | [imagin3d 2](https://github.com/lbcosta/imagin3d/pull/2) | Mesclado em 2026-12-17, depois de três ensaios: os dois primeiros acharam cinco defeitos no `kit`; o terceiro rodou o laço inteiro numa cópia descartável e passou |
+| 7 | **A câmera pelo laço.** O Leo escreve a intenção, aprova a spec, e o laço segue até o merge no imagin3d. Registro do tamanho do `kit`, das métricas e fechamento do M2 no painel e no roadmap | Critério de saída do M2 | [issue 3](https://github.com/lbcosta/imagin3d/issues/3) | Em andamento: mudança 001 em `waiting-human` por causa do `CMakeLists.txt`; merge à espera do Leo |
 
 Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R23, R29–R32): todo critério de aceite desses requisitos tem fatia. CA16 fica parcial no M2 porque a coleta no CI (R16) é do M3. CA8b é do M4.
 
@@ -31,7 +31,7 @@ Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R
 | Portão de segredos (R8) no imagin3d: que ferramenta usar | Fatia 6 | A decidir com o Leo; sugestão: gitleaks |
 | Modelo e esforço de cada etapa (spec, escritor, verificador, reserva) | Fatia 6 | Vêm da thread "Escolher modelo e esforço por etapa do kit": spec `claude-opus-5-5`/medium, escritor `claude-sonnet-5-5`/medium, verificador `agy` `gemini-4-neon`/medium, reserva `claude-opus-5-5`/medium. Entram no `route.toml` do imagin3d na fatia 6 |
 | Limite de tentativas da spec e do escritor (`max_attempts`): nenhum documento tem esse valor | Fatia 6 | **Proposta do Claude: 2**, igual ao limite de reprovações; no `route.toml` do template, marcada como proposta, esperando a revisão do Leo |
-| Flag `--effort` e chave do sandbox (`sandbox.enabled` no `--settings`) do `claude -p` | Fatia 6 | A conferir no CLI real; o `kit` monta a chamada numa função só |
+| Flag `--effort` e chave do sandbox (`sandbox.enabled` no `--settings`) do `claude -p` | — | **Resolvido no ensaio (Claude Code 2.1.347):** as duas são aceitas. Com o Bash liberado num teste à parte, o comando escreveu na pasta de trabalho e o sandbox bloqueou a rede. A escrita fora da pasta foi barrada antes, pela permissão, então o sandbox não foi testado nesse ponto |
 | Como o `claude -p` informa que a cota acabou no meio de uma chamada (os spikes não viram) | Fatia 6 | Até lá, tratado como falha da etapa |
 | Preço de lista do `gemini-4-neon`, para somar o teto e M1 (o AGY não informa dólar) | Fatia 6 | Não achado em 2026-12-17 (a busca só trouxe o Gemini 4 Argon, por fontes secundárias). O `ai-kit.toml` aceita `[prices."<modelo>"]`; sem preço, a chamada fica marcada `cost_unknown` e fora do teto e de M1, como lacuna |
 | Limite de tentativas do verificador por rodada (`max_attempts` da etapa `verify`): relatório ilegível, fora da taxonomia ou chamada que falha | Fatia 6 | **Proposta do Claude: 2**, marcada no template, esperando a revisão do Leo |
@@ -68,6 +68,31 @@ Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R
 | 2 | A aprovação grava o hash da spec em `approval.md`; uma spec editada depois da aprovação não é construída | O design só pedia `approval.md`; sem o hash, editar a spec depois de aprovada passaria pela trava de CA22 |
 | 2 | A etapa de spec que altera outro arquivo além da spec para a mudança e descarta a alteração | R30: a spec escreve só em `spec.md`; o `--allowedTools` restringe, e o `kit` confere |
 | 1 | `approve`, `gates` e `integrate` são etapas declaradas em `route.toml`, ao lado de `spec`, `write` e `verify` | Assim a ordem inteira está no arquivo (CA1), e o `kit` recusa uma rota que ponha a escrita antes da aprovação, o verificador antes dos portões ou que tire o verificador |
+
+## Fatia 7: a câmera pelo laço (mudança 001 do imagin3d)
+
+Registro parcial de 2026-12-17, com a mudança parada em `waiting-human`. Os dados vêm de `changes/001/metrics.json`, na branch `change/001`.
+
+| Etapa | Modelo | Tentativas | Resultado | Duração | Custo a preço de lista |
+|---|---|---|---|---|---|
+| Spec | `claude-opus-5-5`/medium | 1 | aceita | 77 s | US$ 0,41 |
+| Escritor | `claude-sonnet-5-5`/medium | 1 | aceito | 43 s | US$ 0,16 |
+| Portões | — | 1 rodada | build e `ctest` passaram | — | — |
+| Verificador | `gemini-4-neon`/medium | 1 | aprovado, sem achados, 1 nota de estilo | 50 s | desconhecido (`cost_unknown`) |
+
+- **Tempo:** 3 min 26 s de `kit new` até `waiting-human`, com a aprovação da spec no meio.
+- **Intenção e aprovação da spec:** a intenção foi redigida pelo Claude a partir dos 6 critérios combinados com o Leo, e não escrita por ele, como o plano previa. A spec foi aprovada pelo Claude, por delegação; `approval.md` diz isso (sha256 `7fbb463b…`). As duas coisas são desvios do M2, para a revisão do Leo.
+- **O que a spec acrescentou aos 6 critérios:** erro também quando Eye é igual a At e quando Up é zero, e um caso de Up quase paralelo que não pode dar erro.
+- **Conferido fora do laço:** os critérios 8 e 10 da spec (câmera sem raylib; o renderizador sem as constantes antigas) não são cobertos pelos portões. Rodados à mão, passaram.
+- **Teto de cota:** inativo na etapa da spec, por falta de leitura anterior, e ativo nas seguintes (CA6c).
+- **Tamanho do `kit` (ADR 0013), como instalado:** 2.055 linhas de Python, das quais 402 são de `negative_tests.py` e 65 de `fake_model.py`.
+
+### Achados para o `kit`
+
+| Achado | Efeito | Situação |
+|---|---|---|
+| O `kit` só faz push na integração, mas a issue de `waiting-human` aponta para a branch `change/NNN` | O revisor não encontra a branch no GitHub; vê só três trechos do diff na issue | Aberto |
+| O GitHub recusou o push de `change/001` por causa da proteção de e-mail da conta: os commits locais usam um e-mail privado | Sem correção, o push da integração falha e a mudança vai a `stopped` | Aberto; proposta: usar o e-mail `noreply` do GitHub no clone e refazer os commits locais, com o OK do Leo |
 
 ## Resultados da CI
 | Versão / commit | Compilação | Análises | Testes | Link |

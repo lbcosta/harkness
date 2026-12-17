@@ -36,7 +36,7 @@
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
-- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Ambiente do M2 conferido: `bwrap`, `socat` e AGY oficial no WSL; o sandbox do próprio Claude Code ainda não foi exercitado.
+- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Ambiente do M2 conferido: `bwrap`, `socat` e AGY oficial no WSL; o sandbox do próprio Claude Code foi exercitado no ensaio da fatia 6 (bloqueou a rede; a escrita fora da pasta foi barrada antes, pela permissão).
 
 ## Retornos
 | Data | De → para | Motivo |
