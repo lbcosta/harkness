@@ -35,7 +35,7 @@ def next_number(root):
     return max(numbers, default=0) + 1
 
 
-def new_change(root, config, intent, now=None):
+def new_change(root, config, intent, now=None, fixes=None):
     """Creates changes/NNN/ on a new branch change/NNN cut from the base branch."""
     root = Path(root)
     intent = intent.strip()
@@ -65,8 +65,14 @@ def new_change(root, config, intent, now=None):
         "calls": [],
         "state_history": [{"state": "open", "at": now.isoformat()}],
     }
+    if fixes:
+        # M4: a change that fixes or reverts a merged one names it.
+        metrics["fixes"] = f"{int(fixes):03d}"
     (folder / METRICS_FILE).write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
 
     git(root, "add", str(folder.relative_to(root)))
     git(root, "commit", "--quiet", "-m", f"change {change_id}: intent")
+    # The kit always leaves the repository on the base branch, so the next
+    # run imports the kit and reads the configuration from there.
+    git(root, "checkout", "--quiet", base)
     return change_id

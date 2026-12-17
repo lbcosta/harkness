@@ -5,12 +5,14 @@ by an agent, so a step cannot be skipped or run out of order.
 """
 
 import hashlib
+import re
 import os
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kit import agents, report
+from kit import agents, quota, report
+from kit.forge import Forge, diff_excerpts
 from kit.gates import run_gates
 from kit.change import ChangeError, git
 from kit.state import Change
@@ -34,6 +36,21 @@ def render(name, **values):
     return text
 
 
+def path_matches(path, pattern):
+    """Glob match for human_review_paths: `**` crosses folders, `*` does not."""
+    regex, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            regex, i = regex + ".*", i + 2
+        elif pattern[i] == "*":
+            regex, i = regex + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            regex, i = regex + "[^/]", i + 1
+        else:
+            regex, i = regex + re.escape(pattern[i]), i + 1
+    return re.fullmatch(regex, path) is not None
+
+
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -49,6 +66,24 @@ class Runner:
 
     def advance(self, change_id):
         """Runs steps until the change waits for someone, stops or merges."""
+        try:
+            return self._advance(change_id)
+        finally:
+            self._back_to_base()
+
+    def approve(self, change_id, approver, false_blocks=()):
+        try:
+            return self._approve(change_id, approver, false_blocks)
+        finally:
+            self._back_to_base()
+
+    def _back_to_base(self):
+        base = self.config.project["merge"]["base_branch"]
+        if git(self.root, "branch", "--show-current") != base:
+            self._discard()
+            git(self.root, "checkout", "--quiet", base)
+
+    def _advance(self, change_id):
         change = self._open(change_id)
         while True:
             state = change.state
@@ -59,6 +94,10 @@ class Runner:
                     # CA22: nothing is built without an approved spec.
                     raise ChangeError(f"change {change.id} has no valid approval; run `kit approve {change.id}`")
                 return self._build(change)
+            elif state == "waiting-quota":
+                self._leave_quota_wait(change)
+                if change.state == "waiting-quota":
+                    return change.state
             elif state == "waiting-verifier":
                 self._recheck_with_gemini(change)
                 if change.state != "in-progress":
@@ -68,7 +107,7 @@ class Runner:
             if change.state in ("waiting-approval", "stopped"):
                 return change.state
 
-    def approve(self, change_id, approver, false_blocks=()):
+    def _approve(self, change_id, approver, false_blocks=()):
         change = self._open(change_id)
         now = self.clock()
         if false_blocks:
@@ -123,6 +162,8 @@ class Runner:
         while len(change.calls("spec")) < step["max_attempts"]:
             if self._over_budget(change):
                 return self._stop_for_budget(change)
+            if self._quota_blocked(change, "anthropic"):
+                return
             attempt = len(change.calls("spec")) + 1
             prompt = render("spec", change_id=change.id,
                             intent_path=change.relative("intent.md"),
@@ -130,6 +171,7 @@ class Runner:
             result = agents.call_claude(
                 self.root, prompt, step["model"], step["effort"], step["max_turns"],
                 step["allowed_tools"], step["timeout_minutes"], env=self.env)
+            quota.remember_claude(self.root, result.rate_limit)
             if result.ok:
                 problem = self._spec_problem(spec_path)
                 if problem:
@@ -170,6 +212,8 @@ class Runner:
             return self._stop(change, f"the writer used all {step['max_attempts']} attempts; last feedback: {last}")
         if self._over_budget(change):
             return self._stop_for_budget(change)
+        if self._quota_blocked(change, "anthropic"):
+            return
 
         feedback = change.metrics.get("feedback")
         prompt = render(
@@ -182,6 +226,7 @@ class Runner:
         result = agents.call_claude(
             self.root, prompt, step["model"], step["effort"], step["max_turns"],
             step["allowed_tools"], step["timeout_minutes"], env=self.env)
+        quota.remember_claude(self.root, result.rate_limit)
 
         changed = self._changed_files(exclude=[change.relative("metrics.json")])
         records = [p for p in changed if p.startswith(change.relative("") + "/")]
@@ -231,8 +276,18 @@ class Runner:
                                       f"{change.metrics.get('verify_problem', '')}")
         if self._over_budget(change):
             return self._stop_for_budget(change)
+        if self._quota_blocked(change, "anthropic"):
+            # The fallback may be needed; with Claude above the ceiling, wait.
+            return
         prompt = self._verify_prompt(change)
-        result = self._call_gemini(change, step, prompt)
+        if self._quota_blocked(change, "google", check_only=True):
+            # Gemini above the ceiling counts as unavailable: the fallback
+            # verifies and the merge waits for Gemini (R3, C20).
+            result = agents.CallResult(agent="agy", provider="google", model=step["model"],
+                                       effort=step["effort"], ok=False,
+                                       reason="Gemini 5-hour usage above the quota ceiling")
+        else:
+            result = self._call_gemini(change, step, prompt)
         verifier = "gemini"
         if not result.ok:
             # Gemini quota gone or AGY failed: the fallback verifies (R3), and
@@ -245,7 +300,12 @@ class Runner:
         step = self.config.step("verify")
         if self._over_budget(change):
             return self._stop_for_budget(change)
-        result = self._call_gemini(change, step, self._verify_prompt(change))
+        if self._quota_blocked(change, "google", check_only=True):
+            result = agents.CallResult(agent="agy", provider="google", model=step["model"],
+                                       effort=step["effort"], ok=False,
+                                       reason="Gemini 5-hour usage above the quota ceiling")
+        else:
+            result = self._call_gemini(change, step, self._verify_prompt(change))
         if result.ok:
             change.set_state("in-progress", self.clock())
             return self._conclude_verification(change, step, result, "gemini")
@@ -298,6 +358,7 @@ class Runner:
         result = agents.call_claude(self.root, prompt, step["fallback_model"], step["fallback_effort"],
                                     step["fallback_max_turns"], ["Read", "Grep", "Glob"],
                                     step["timeout_minutes"], env=self.env)
+        quota.remember_claude(self.root, result.rate_limit)
         return self._after_verifier_call(change, result)
 
     def _after_verifier_call(self, change, result):
@@ -371,13 +432,128 @@ class Runner:
         return self._commit(change, paths, f"change {change.id}: verification {number} approved")
 
     def _integrate(self, change):
-        raise ChangeError("the integrate step is not implemented yet")
+        base = self.config.project["merge"]["base_branch"]
+        changed = git(self.root, "diff", "--name-only", f"{base}...HEAD", "--", ".",
+                      self._records_exclude(change)).splitlines()
+        patterns = self.config.project["merge"]["human_review_paths"]
+        reviewed = sorted(p for p in changed if any(path_matches(p, x) for x in patterns))
+        if reviewed and change.metrics.get("merge_approved") != "waiting-human":
+            # R29: governance, CI or dependency files wait for a human.
+            change.metrics["reviewed_paths"] = reviewed
+            self._notify(change, f"touches paths that need human review: {', '.join(reviewed)}")
+            change.set_state("waiting-human", self.clock())
+            return self._commit(change, [], f"change {change.id}: waiting for human review")
+
+        # The merged state is recorded before the push, so the merged branch
+        # carries it; a failed merge records the stop on top.
+        change.metrics["merged_at"] = self.clock().isoformat()
+        change.metrics["summary"] = self._summary(change)
+        change.set_state("merged", self.clock())
+        self._commit(change, [], f"change {change.id}: merged")
+        forge = Forge(self.root, self.env)
+        title = f"change {change.id}: {self._intent_line(change)}"
+        body = (f"Change {change.id}, run by the kit.\n\n"
+                f"- spec: `{change.relative(SPEC_FILE)}`\n"
+                f"- verifications: {len(change.metrics.get('verifications', []))}\n"
+                f"- cost at list price: US$ {change.cost_usd:.2f}\n")
+        try:
+            forge.push(change.branch)
+            url = forge.open_and_merge(change.branch, base, title, body)
+        except ChangeError as error:
+            change.metrics.pop("merged_at", None)
+            self._notify(change, f"the merge failed: {error}")
+            change.set_state("stopped", self.clock(), reason=f"the merge failed: {error}")
+            self._commit(change, [], f"change {change.id}: merge failed")
+            try:
+                forge.push(change.branch)
+            except ChangeError:
+                pass
+            return
+        change.metrics["pull_request"] = url
+        git(self.root, "checkout", "--quiet", base)
+        try:
+            git(self.root, "pull", "--quiet", "--ff-only", "origin", base)
+        except ChangeError:
+            pass
+
+    def _summary(self, change):
+        calls = change.metrics["calls"]
+        verifications = change.metrics.get("verifications", [])
+        return {
+            "cost_usd": change.cost_usd,
+            "cost_unknown_calls": sum(1 for c in calls if c.get("cost_unknown")),
+            "verification_rounds": len(verifications),
+            "writer": sorted({f"{c['provider']}/{c['model']}" for c in calls if c["step"] == "write"}),
+            "verifiers": sorted({f"{v['provider']}/{v['model']}" for v in verifications}),
+            "quota_wait_hours": round(sum(w["hours"] for w in change.metrics.get("quota_waits", [])), 3),
+            "fixes": change.metrics.get("fixes"),
+        }
+
+    def _intent_line(self, change):
+        lines = [line for line in change.path("intent.md").read_text(encoding="utf-8").splitlines()
+                 if line.strip() and not line.startswith("#")]
+        return (lines[0] if lines else "change")[:72]
+
+    def _records_exclude(self, change):
+        return f":(exclude){change.relative('')}/"
 
     def _notify(self, change, why):
-        # The warning issue arrives with the integrate step (slice 5).
-        change.metrics.setdefault("notifications", []).append(
-            {"why": why, "at": self.clock().isoformat()})
+        """Opens the warning issue, in English, with up to three diff excerpts (R6, C33)."""
+        base = self.config.project["merge"]["base_branch"]
+        body = [f"The kit needs a human for change {change.id}.", "",
+                f"- why: {why}", f"- state: {change.state}", f"- branch: `{change.branch}`",
+                f"- records: `{change.relative('')}/`", "",
+                f"To let a waiting merge go on: `python3 -m kit approve {change.id}`.",
+                f"To mark a wrong finding: `python3 -m kit approve {change.id} --false-block <finding>`.", ""]
+        for excerpt in diff_excerpts(self.root, base, self._records_exclude(change)):
+            body += ["```diff", excerpt, "```", ""]
+        entry = {"why": why, "at": self.clock().isoformat()}
+        try:
+            entry["issue"] = Forge(self.root, self.env).issue(
+                f"Change {change.id}: {why}"[:120], "\n".join(body))
+        except ChangeError as error:
+            entry["issue_error"] = str(error)
+        change.metrics.setdefault("notifications", []).append(entry)
         change.save()
+
+    # ---- quota ceiling (R6, C47; only the 5-hour window, C49) -----------
+
+    def _quota_reading(self, provider):
+        if provider == "anthropic":
+            return quota.claude_percent(self.root, self.clock())
+        return quota.agy_percent(self.root, self.config.step("verify")["model"], env=self.env)
+
+    def _quota_blocked(self, change, provider, check_only=False):
+        percent, source = self._quota_reading(provider)
+        ceiling = self.config.project["quota"]["stop_at_percent"]
+        status = change.metrics.setdefault("quota_ceiling", {})
+        # CA6c: without a reading the ceiling is inactive, and that is recorded.
+        status[provider] = ("inactive: " + source) if percent is None else f"active ({source})"
+        if percent is None or percent < ceiling:
+            change.save()
+            return False
+        if check_only:
+            return True
+        change.metrics["waiting_quota"] = {"provider": provider, "since": self.clock().isoformat(),
+                                           "resume_state": change.state, "percent": percent}
+        change.set_state("waiting-quota", self.clock(),
+                         reason=f"{provider} 5-hour usage at {percent:.0f}%, ceiling {ceiling}%")
+        self._commit(change, [], f"change {change.id}: waiting for {provider} quota")
+        return True
+
+    def _leave_quota_wait(self, change):
+        wait = change.metrics["waiting_quota"]
+        percent, _ = self._quota_reading(wait["provider"])
+        if percent is not None and percent >= self.config.project["quota"]["stop_at_percent"]:
+            return
+        since = datetime.fromisoformat(wait["since"])
+        # M5: hours blocked by quota, per provider.
+        change.metrics.setdefault("quota_waits", []).append({
+            "provider": wait["provider"], "from": wait["since"], "to": self.clock().isoformat(),
+            "hours": round((self.clock() - since).total_seconds() / 3600, 3)})
+        del change.metrics["waiting_quota"]
+        change.set_state(wait["resume_state"], self.clock())
+        self._commit(change, [], f"change {change.id}: quota back")
 
     def _over_budget(self, change):
         return change.cost_usd >= self.config.project["budget"]["max_cost_usd"]

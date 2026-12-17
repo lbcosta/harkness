@@ -28,6 +28,11 @@ def make_repo(test, route=BASE_ROUTE, project=BASE_PROJECT):
     (root / "ai-kit.toml").write_text(project, encoding="utf-8")
     git(root, "add", ".")
     git(root, "commit", "--quiet", "-m", "setup")
+    origin = tempfile.TemporaryDirectory(prefix="kit-origin-")
+    test.addCleanup(origin.cleanup)
+    git(Path(origin.name), "init", "--quiet", "--bare")
+    git(root, "remote", "add", "origin", origin.name)
+    git(root, "push", "--quiet", "origin", "main")
     return root
 
 
@@ -62,15 +67,18 @@ def fake_env(test, root, script):
     env["KIT_FAKE_SCRIPT"] = str(path)
     env["KIT_CLAUDE_CMD"] = f"{sys.executable} -m kit.fake_model claude"
     env["KIT_AGY_CMD"] = f"{sys.executable} -m kit.fake_model agy"
+    env["KIT_GH_CMD"] = f"{sys.executable} -m kit.fake_model gh"
     return env, path
 
 
-def fake_calls(script_path):
+def fake_calls(script_path, agents=("claude", "agy")):
+    """Model calls in order; forge (gh) and usage readings only when asked."""
     import json
     log = script_path.with_name(script_path.name + ".calls.jsonl")
     if not log.exists():
         return []
-    return [json.loads(line) for line in log.read_text().splitlines()]
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    return [c for c in calls if c["agent"] in agents]
 
 
 def approved_change(test, project=None, spec_cost=0.1, answers=()):
@@ -118,3 +126,8 @@ def agy_answer(text=None, status="SUCCESS", exit_code=0, denied=False, files=Non
 
 def finding(code="code:defect", summary="wrong"):
     return {"code": code, "file": "src/a.py", "line": 3, "summary": summary, "evidence": "e"}
+
+
+def read(root, path, branch="change/001"):
+    """A file as the change branch holds it; the kit leaves the repo on main."""
+    return git(root, "show", f"{branch}:{path}")

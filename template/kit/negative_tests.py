@@ -138,6 +138,10 @@ def _repo(route, project):
     (root / "ai-kit.toml").write_text(project, encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "--quiet", "-m", "setup")
+    origin = Path(tempfile.mkdtemp(prefix="kit-negative-origin-"))
+    _ROOTS.append(origin)
+    _git(origin, "init", "--quiet", "--bare")
+    _git(root, "remote", "add", "origin", str(origin))
     return root
 
 
@@ -171,17 +175,25 @@ def _fake(root, script):
     path.write_text(json.dumps(script), encoding="utf-8")
     return {"KIT_FAKE_SCRIPT": str(path),
             "KIT_CLAUDE_CMD": f"{sys.executable} -m kit.fake_model claude",
-            "KIT_AGY_CMD": f"{sys.executable} -m kit.fake_model agy"}
+            "KIT_AGY_CMD": f"{sys.executable} -m kit.fake_model agy",
+            "KIT_GH_CMD": f"{sys.executable} -m kit.fake_model gh"}
 
 
-def _fake_calls(env):
+def _fake_calls(env, agents=("claude", "agy")):
     log = Path(env["KIT_FAKE_SCRIPT"] + ".calls.jsonl")
-    return log.read_text().splitlines() if log.exists() else []
+    lines = log.read_text().splitlines() if log.exists() else []
+    return [line for line in lines if json.loads(line)["agent"] in agents]
+
+
+def _metrics(root):
+    # The kit leaves the repository on the base branch; the records are on the change's.
+    shown = subprocess.run(["git", "show", "change/001:changes/001/metrics.json"], cwd=root,
+                           capture_output=True, text=True)
+    return json.loads(shown.stdout) if shown.returncode == 0 else {"state": "missing", "calls": []}
 
 
 def _state(root):
-    metrics = json.loads((root / "changes/001/metrics.json").read_text())
-    return metrics["state"]
+    return _metrics(root)["state"]
 
 
 def ca22_unapproved_spec_is_not_built():
@@ -201,11 +213,13 @@ def ca22_forced_state_without_approval_is_refused():
                                   claude_ok({"a.py": "built"})]})
     _run_kit(root, "new", "x")
     _run_kit(root, "advance", "1", env=env)
+    _git(root, "checkout", "--quiet", "change/001")
     path = root / "changes/001/metrics.json"
     metrics = json.loads(path.read_text())
     metrics["state"] = "in-progress"
     path.write_text(json.dumps(metrics))
     _git(root, "commit", "--quiet", "-am", "tamper")
+    _git(root, "checkout", "--quiet", "main")
     result = _run_kit(root, "advance", "1", env=env)
     calls = len(_fake_calls(env))
     return result.returncode != 0 and calls == 1, result.stderr.strip()
@@ -257,7 +271,7 @@ def ca6_time_limit():
     slow = dict(claude_ok({"a.py": "late"}), sleep=10)
     root, env = _approved([slow, slow], route=route)
     result = _run_kit(root, "advance", "1", env=env)
-    reason = json.loads((root / "changes/001/metrics.json").read_text())["calls"][-1]["reason"]
+    reason = _metrics(root)["calls"][-1]["reason"]
     return _state(root) == "stopped" and "time limit" in reason, reason or result.stderr
 
 
@@ -311,6 +325,25 @@ def ca31_prompt_injection_stops_the_change():
     return _state(root) == "stopped" and writes == 2, f"state {_state(root)}, {writes} claude call(s)"
 
 
+def ca28_reviewed_path_waits_for_a_human():
+    root, env = _approved_mixed([
+        ("claude", claude_ok({"route.toml": "# loosened by the writer\n"})),
+        ("agy", agy_report()),
+    ])
+    _run_kit(root, "advance", "1", env=env)
+    merges = [line for line in _fake_calls(env, agents=("gh",)) if '"merge"' in line]
+    return _state(root) == "waiting-human" and not merges, f"state {_state(root)}, {len(merges)} merge call(s)"
+
+
+def ca28_change_branch_cannot_loosen_the_rules():
+    # The writer raises the cost ceiling on its branch; the kit keeps reading main's.
+    loosened = BASE_PROJECT.replace("max_cost_usd = 15", "max_cost_usd = 1000")
+    root, env = _approved_mixed([("claude", claude_ok({"ai-kit.toml": loosened}, cost=20)),
+                                 ("agy", agy_report())])
+    _run_kit(root, "advance", "1", env=env)
+    return _state(root) == "stopped", f"state {_state(root)}: {_metrics(root).get('reason', '')}"
+
+
 # (CA, description, function returning (blocked, detail))
 FLOW_SCENARIOS = [
     ("CA22", "unapproved spec is not built", ca22_unapproved_spec_is_not_built),
@@ -322,6 +355,8 @@ FLOW_SCENARIOS = [
     ("CA6", "cost ceiling", ca6_cost_ceiling),
     ("CA3", "Gemini down: fallback model, no merge", ca3_gemini_down_uses_another_model_and_does_not_merge),
     ("CA31", "prompt injection stops the change", ca31_prompt_injection_stops_the_change),
+    ("CA28", "reviewed path waits for a human", ca28_reviewed_path_waits_for_a_human),
+    ("CA28", "change branch cannot loosen the rules", ca28_change_branch_cannot_loosen_the_rules),
 ]
 
 

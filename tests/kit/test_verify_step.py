@@ -12,7 +12,12 @@ CODE = {"src/camera.py": "v1"}
 
 
 def metrics(root):
-    return json.loads((root / "changes/001/metrics.json").read_text())
+    # After a merge the kit is back on main; the change's records are on its branch.
+    return json.loads(git(root, "show", "change/001:changes/001/metrics.json"))
+
+
+def state_of(root):
+    return metrics(root)["state"]
 
 
 class VerifyStepTests(unittest.TestCase):
@@ -22,22 +27,19 @@ class VerifyStepTests(unittest.TestCase):
     def test_gemini_approval_moves_to_integrate(self):
         root, runner, script = self.build([("claude", claude_answer(files=CODE)),
                                            ("agy", agy_answer(report_text(notes=["style"])))])
-        with self.assertRaises(ChangeError) as caught:
-            runner.advance("1")
-        self.assertIn("integrate", str(caught.exception))
+        self.assertEqual(runner.advance("1"), "merged")
         m = metrics(root)
         self.assertEqual(m["verifications"][0]["verdict"], "approved")
         # CA4: the record names the verifier's model and provider.
         self.assertEqual((m["verifications"][0]["provider"], m["verifications"][0]["model"]),
                          ("google", "gemini-verifier"))
-        report = (root / "changes/001/verification-1.md").read_text()
+        report = git(root, "show", "change/001:changes/001/verification-1.md")
         self.assertIn("- style", report)
 
     def test_agy_is_called_read_only_with_effort_in_the_model_name(self):
         _, runner, script = self.build([("claude", claude_answer(files=CODE)),
                                         ("agy", agy_answer())])
-        with self.assertRaises(ChangeError):
-            runner.advance("1")
+        runner.advance("1")
         argv = [c for c in fake_calls(script) if c["agent"] == "agy"][0]["argv"]
         self.assertEqual(argv[argv.index("--model") + 1], "gemini-verifier-low")
         settings = json.loads(argv[argv.index("--settings") + 1])
@@ -49,9 +51,8 @@ class VerifyStepTests(unittest.TestCase):
         # CA5b: a report with notes and no coded finding approves.
         root, runner, _ = self.build([("claude", claude_answer(files=CODE)),
                                       ("agy", agy_answer(report_text(notes=["long function"])))])
-        with self.assertRaises(ChangeError):
-            runner.advance("1")
-        self.assertEqual(metrics(root)["phase"], "integrate")
+        runner.advance("1")
+        self.assertEqual(state_of(root), "merged")
 
     def test_code_outside_taxonomy_rejects_the_report_and_counts_an_attempt(self):
         # CA5b
@@ -68,13 +69,12 @@ class VerifyStepTests(unittest.TestCase):
             ("agy", agy_answer(report_text([finding()]))),
             ("claude", claude_answer(files={"src/camera.py": "v2"})),
             ("agy", agy_answer())])
-        with self.assertRaises(ChangeError):
-            runner.advance("1")
+        runner.advance("1")
         calls = fake_calls(script)
         self.assertIn("changes/001/verification-1.md", calls[3]["argv"][1])
         second_verify = calls[4]["argv"][1]
         self.assertIn("changes/001/verify/round-2/since-last.diff", second_verify)
-        since = (root / "changes/001/verify/round-2/since-last.diff").read_text()
+        since = git(root, "show", "change/001:changes/001/verify/round-2/since-last.diff")
         self.assertIn("+v2", since)
         self.assertNotIn("changes/001", since)
 
@@ -99,9 +99,8 @@ class VerifyStepTests(unittest.TestCase):
             ("claude", claude_answer(files={"src/camera.py": "bad"})),
             ("claude", claude_answer(files={"src/camera.py": "v2"})),
             ("agy", agy_answer())], project=project)
-        with self.assertRaises(ChangeError):
-            runner.advance("1")
-        self.assertEqual(metrics(root)["phase"], "integrate")
+        runner.advance("1")
+        self.assertEqual(state_of(root), "merged")
 
     def test_prompt_injection_stops_at_once(self):
         # CA31 and R32
@@ -120,7 +119,7 @@ class VerifyStepTests(unittest.TestCase):
             ("claude", claude_answer(text=report_text())),
         ])
         runner.advance("1")
-        self.assertEqual(git(root, "show", "HEAD:src/camera.py"), "v1")
+        self.assertEqual(git(root, "show", "change/001:src/camera.py"), "v1")
         self.assertIn("wrote files", metrics(root)["calls"][2]["reason"])
 
     def test_denied_step_in_stream_is_found(self):
@@ -146,9 +145,7 @@ class VerifyStepTests(unittest.TestCase):
             ("claude", claude_answer(text=report_text())),
             ("agy", agy_answer())])
         runner.advance("1")
-        with self.assertRaises(ChangeError) as caught:
-            runner.advance("1")
-        self.assertIn("integrate", str(caught.exception))
+        self.assertEqual(runner.advance("1"), "merged")
 
     def test_wait_past_the_deadline_asks_a_human_once(self):
         # CA3b
@@ -185,15 +182,13 @@ class VerifyStepTests(unittest.TestCase):
         root, runner, _ = self.build([("claude", claude_answer(files=CODE)),
                                       ("agy", agy_answer(input_tokens=1_000_000, output_tokens=100_000))],
                                      project=project)
-        with self.assertRaises(ChangeError):
-            runner.advance("1")
+        runner.advance("1")
         call = [c for c in metrics(root)["calls"] if c["agent"] == "agy"][0]
         self.assertAlmostEqual(call["cost_usd"], 3.0)
 
     def test_gemini_without_price_is_marked_cost_unknown(self):
         root, runner, _ = self.build([("claude", claude_answer(files=CODE)), ("agy", agy_answer())])
-        with self.assertRaises(ChangeError):
-            runner.advance("1")
+        runner.advance("1")
         call = [c for c in metrics(root)["calls"] if c["agent"] == "agy"][0]
         self.assertTrue(call["cost_unknown"])
 

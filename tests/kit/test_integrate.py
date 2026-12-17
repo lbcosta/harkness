@@ -1,0 +1,171 @@
+import json
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from tests.kit.helpers import (BASE_PROJECT, agy_answer, approved_change, claude_answer,
+                               fake_calls, finding, git, report_text)
+
+from kit import quota
+from kit.loop import path_matches
+
+CODE = {"src/camera.py": "v1"}
+
+
+def on_branch(root, name="metrics.json"):
+    return git(root, "show", f"change/001:changes/001/{name}")
+
+
+def metrics(root):
+    return json.loads(on_branch(root))
+
+
+def gh_calls(script):
+    return [c["argv"] for c in fake_calls(script, agents=("gh",))]
+
+
+class IntegrateTests(unittest.TestCase):
+    def test_kit_pushes_opens_and_merges(self):
+        # CA29: push, PR and merge come from the kit.
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)), ("agy", agy_answer())])
+        self.assertEqual(runner.advance("1"), "merged")
+        calls = gh_calls(script)
+        self.assertEqual([c[:2] for c in calls], [["pr", "create"], ["pr", "merge"]])
+        self.assertIn("--merge", calls[1])
+        remote = git(root, "ls-remote", "origin", "change/001")
+        self.assertTrue(remote)
+        self.assertEqual(git(root, "branch", "--show-current"), "main")
+        summary = metrics(root)["summary"]
+        self.assertEqual(summary["writer"], ["anthropic/writer-model"])
+        self.assertEqual(summary["verifiers"], ["google/gemini-verifier"])
+        self.assertEqual(metrics(root)["state"], "merged")
+
+    def test_reviewed_path_waits_for_a_human_then_merges(self):
+        # CA28
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files={"route.toml": "# changed by the writer\n"})),
+            ("agy", agy_answer())])
+        self.assertEqual(runner.advance("1"), "waiting-human")
+        self.assertEqual(gh_calls(script)[0][:2], ["issue", "create"])
+        self.assertIn("route.toml", metrics(root)["reviewed_paths"])
+        self.assertEqual(runner.approve("1", "Leo"), "in-progress")
+        self.assertEqual(runner.advance("1"), "merged")
+
+    def test_change_outside_the_list_merges_without_a_human(self):
+        # CA28, second half
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files={"src/route.toml.txt": "x"})), ("agy", agy_answer())])
+        self.assertEqual(runner.advance("1"), "merged")
+        self.assertNotIn(["issue", "create"], [c[:2] for c in gh_calls(script)])
+
+    def test_issue_on_stop_has_reason_and_at_most_three_excerpts(self):
+        # CA6b
+        files = {f"src/f{i}.py": f"line {i}\n" for i in range(5)}
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files=files)),
+            ("agy", agy_answer(report_text([finding(code="security:prompt-injection")])))])
+        self.assertEqual(runner.advance("1"), "stopped")
+        issue = [c for c in gh_calls(script) if c[:2] == ["issue", "create"]][-1]
+        title, body = issue[issue.index("--title") + 1], issue[issue.index("--body") + 1]
+        self.assertIn("Change 001", title)
+        self.assertIn("prompt injection", body)
+        self.assertEqual(body.count("```diff"), 3)
+
+    def test_failed_merge_stops_the_change(self):
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)), ("agy", agy_answer()),
+            ("gh", {"exit": 1, "stderr": "no permission"})])
+        self.assertEqual(runner.advance("1"), "stopped")
+        self.assertIn("merge failed", json.loads(git(root, "show", "origin/change/001:changes/001/metrics.json"))["reason"])
+
+    def test_fixes_is_carried_to_the_summary(self):
+        from kit import config
+        from kit.change import new_change
+        root, runner, _ = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)), ("agy", agy_answer())])
+        runner.advance("1")
+        settings = config.load(root)
+        self.assertEqual(new_change(root, settings, "fix the camera", fixes="001"), "002")
+        m = json.loads(git(root, "show", "change/002:changes/002/metrics.json"))
+        self.assertEqual(m["fixes"], "001")
+
+
+class QuotaTests(unittest.TestCase):
+    def write_reading(self, root, percent, resets_in_hours=2):
+        resets = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc) + timedelta(hours=resets_in_hours)
+        (root / ".git" / quota.CLAUDE_STATE).write_text(
+            json.dumps({"percent": percent, "resets_at": resets.isoformat()}))
+
+    def test_without_reading_the_ceiling_is_recorded_inactive(self):
+        # CA6c
+        root, runner, _ = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)), ("agy", agy_answer())])
+        runner.advance("1")
+        status = metrics(root)["quota_ceiling"]
+        self.assertTrue(status["anthropic"].startswith("inactive"))
+        self.assertTrue(status["google"].startswith("inactive"))
+
+    def test_claude_above_ceiling_waits_then_resumes_and_counts_hours(self):
+        # CA6c and M5
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)), ("agy", agy_answer())])
+        self.write_reading(root, 90)
+        self.assertEqual(runner.advance("1"), "waiting-quota")
+        self.assertEqual(len(fake_calls(script)), 1)  # only the spec
+        start = runner.clock()
+        runner.clock = lambda: start + timedelta(hours=3)  # past resets_at
+        self.assertEqual(runner.advance("1"), "merged")
+        waits = metrics(root)["quota_waits"]
+        self.assertEqual((waits[0]["provider"], waits[0]["hours"]), ("anthropic", 3.0))
+
+    def test_weekly_usage_does_not_block(self):
+        # C49: only the 5-hour window counts.
+        root, runner, _ = approved_change(self)
+        event = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+            "five_hour": {"utilization": 0.2, "resetsAt": "2026-12-17T14:00:00Z"},
+            "seven_day": {"utilization": 0.99, "resetsAt": "2026-12-20T00:00:00Z"}}}}
+        quota.remember_claude(root, event)
+        percent, _ = quota.claude_percent(root, runner.clock())
+        self.assertAlmostEqual(percent, 20.0)
+
+    def test_rate_limit_event_from_the_stream_is_remembered(self):
+        event = {"type": "rate_limit_event",
+                 "unifiedWindows": {"five_hour": {"utilization": 0.93, "resetsAt": "2026-12-17T14:00:00Z"}}}
+        answer = claude_answer(files=CODE)
+        answer["stdout"] = json.dumps(event) + "\n" + json.dumps(answer["stdout"])
+        root, runner, script = approved_change(self, answers=[("claude", answer), ("agy", agy_answer())])
+        # The writer reported 93%; the verify step's fallback check waits for quota.
+        self.assertEqual(runner.advance("1"), "waiting-quota")
+
+    def test_gemini_above_ceiling_goes_to_the_fallback(self):
+        usage = {"groups": [{"name": "gemini models", "windows": [
+            {"window": "five_hour", "remaining_fraction": 0.05},
+            {"window": "weekly", "remaining_fraction": 0.9}]}]}
+        root, runner, script = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)),
+            ("agy-usage", {"stdout": usage}),
+            ("claude", claude_answer(text=report_text()))])
+        self.assertEqual(runner.advance("1"), "waiting-verifier")
+        self.assertNotIn("agy", [c["agent"] for c in fake_calls(script)])
+
+    def test_agy_usage_reads_only_the_five_hour_window(self):
+        data = {"groups": [{"name": "gemini models", "windows": [
+            {"window": "five_hour", "remaining_fraction": 0.4},
+            {"window": "seven_day", "remaining_fraction": 0.01}]}]}
+        self.assertEqual(list(quota._five_hour_fractions(data, "gemini-4-neon")), [0.4])
+
+
+class PathMatchTests(unittest.TestCase):
+    def test_patterns(self):
+        self.assertTrue(path_matches("kit/loop.py", "kit/**"))
+        self.assertTrue(path_matches(".claude/skills/a/SKILL.md", ".claude/**"))
+        self.assertTrue(path_matches("AGENTS.md", "AGENTS.md"))
+        self.assertTrue(path_matches("CMakeLists.txt", "CMakeLists.txt"))
+        self.assertFalse(path_matches("src/AGENTS.md", "AGENTS.md"))
+        self.assertFalse(path_matches("src/kit/x.py", "kit/**"))
+        self.assertTrue(path_matches(".github/workflows/ci.yml", ".github/workflows/**"))
+        self.assertFalse(path_matches("a/b.toml", "*.toml"))
+
+
+if __name__ == "__main__":
+    unittest.main()
