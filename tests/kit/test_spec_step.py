@@ -2,7 +2,7 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from tests.kit.helpers import (SPEC_TEXT, claude_answer, fake_calls, fake_env, git,
+from tests.kit.helpers import (read, SPEC_TEXT, claude_answer, fake_calls, fake_env, git,
                                make_repo)
 
 from kit import agents, config
@@ -24,13 +24,13 @@ class SpecStepTests(unittest.TestCase):
         return Runner(self.root, self.config, clock=lambda: NOW, env=env)
 
     def metrics(self):
-        return json.loads((self.root / "changes/001/metrics.json").read_text())
+        return json.loads(read(self.root, "changes/001/metrics.json"))
 
     def test_spec_with_seams_waits_for_approval(self):
         state = self.runner(claude_answer(cost=0.25, files={SPEC: SPEC_TEXT})).advance("1")
         self.assertEqual(state, "waiting-approval")
         self.assertEqual(git(self.root, "status", "--porcelain"), "")
-        self.assertIn(SPEC, git(self.root, "ls-files"))
+        self.assertIn(SPEC, git(self.root, "ls-tree", "-r", "--name-only", "change/001"))
         call = self.metrics()["calls"][0]
         # CA4 and CA9: each call records model, provider and effort.
         self.assertEqual((call["step"], call["provider"], call["model"], call["effort"]),
@@ -92,7 +92,7 @@ class SpecStepTests(unittest.TestCase):
         runner = self.runner(claude_answer(files={SPEC: SPEC_TEXT}))
         runner.advance("1")
         self.assertEqual(runner.approve("1", "Leo"), "in-progress")
-        approval = (self.root / "changes/001/approval.md").read_text()
+        approval = read(self.root, "changes/001/approval.md")
         self.assertIn("approved by: Leo", approval)
         self.assertIn("spec sha256:", approval)
         self.assertEqual(git(self.root, "status", "--porcelain"), "")
@@ -107,8 +107,10 @@ class SpecStepTests(unittest.TestCase):
         runner.advance("1")
         metrics = self.metrics()
         metrics["state"] = "in-progress"
+        git(self.root, "checkout", "--quiet", "change/001")
         (self.root / "changes/001/metrics.json").write_text(json.dumps(metrics))
         git(self.root, "commit", "--quiet", "-am", "tamper")
+        git(self.root, "checkout", "--quiet", "main")
         with self.assertRaises(ChangeError) as caught:
             runner.advance("1")
         self.assertIn("no valid approval", str(caught.exception))
@@ -117,8 +119,10 @@ class SpecStepTests(unittest.TestCase):
         runner = self.runner(claude_answer(files={SPEC: SPEC_TEXT}))
         runner.advance("1")
         runner.approve("1", "Leo")
+        git(self.root, "checkout", "--quiet", "change/001")
         (self.root / SPEC).write_text(SPEC_TEXT + "\nmore\n")
         git(self.root, "commit", "--quiet", "-am", "edit spec")
+        git(self.root, "checkout", "--quiet", "main")
         with self.assertRaises(ChangeError):
             runner.advance("1")
 

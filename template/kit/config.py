@@ -4,6 +4,7 @@ Every rule that must hold before the loop runs lives here, so a bad
 configuration is rejected before any model is called (CA3).
 """
 
+import subprocess
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -93,13 +94,33 @@ class Config:
         return [step.name for step in self.steps]
 
 
-def load(root):
+def load(root, ref=None):
+    """Reads the configuration from the working tree, or from a git ref.
+
+    The kit reads it from the base branch: a writer that edits route.toml or
+    ai-kit.toml on a change branch must not change the rules of its own run.
+    """
     root = Path(root)
-    route = _read(root / ROUTE_FILE)
-    project = _read(root / PROJECT_FILE)
+    if ref is None:
+        route = _read(root / ROUTE_FILE)
+        project = _read(root / PROJECT_FILE)
+    else:
+        route = _read_ref(root, ref, ROUTE_FILE)
+        project = _read_ref(root, ref, PROJECT_FILE)
     steps = _validate_route(route)
     _validate_project(project)
     return Config(steps=steps, project=project)
+
+
+def _read_ref(root, ref, name):
+    result = subprocess.run(["git", "show", f"{ref}:{name}"], cwd=root,
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        raise ConfigError(f"{name} not found on {ref}")
+    try:
+        return tomllib.loads(result.stdout)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"{name} on {ref}: {error}") from None
 
 
 def _read(path):

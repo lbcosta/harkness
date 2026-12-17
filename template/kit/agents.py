@@ -36,6 +36,7 @@ class CallResult:
     usage: dict = field(default_factory=dict)
     seconds: float = 0.0
     raw: dict = field(default_factory=dict)
+    rate_limit: dict = field(default_factory=dict)
 
     def record(self):
         extra = {"cost_unknown": True} if self.raw.get("cost_unknown") else {}
@@ -74,8 +75,10 @@ def claude_argv(env, prompt, model, effort, max_turns, allowed_tools):
         "sandbox": {"enabled": True},
         "permissions": {"deny": CLAUDE_DENIED_TOOLS},
     }
+    # stream-json carries the rate_limit_event with the 5-hour usage, which
+    # the plain json result lacks (spike S2).
     return [*_command("claude", env), "-p", prompt,
-            "--output-format", "json",
+            "--output-format", "stream-json", "--verbose",
             "--model", model,
             "--effort", effort,
             "--max-turns", str(max_turns),
@@ -96,10 +99,21 @@ def call_claude(cwd, prompt, model, effort, max_turns, allowed_tools, timeout_mi
     if timed_out:
         result.reason = f"time limit of {timeout_minutes} min reached"
         return result
-    try:
-        data = json.loads(stdout)
-    except json.JSONDecodeError:
-        result.reason = f"exit {code}, no JSON result: {stderr.strip()[:500]}"
+    data, rate_limit = {}, {}
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "result":
+            data = event
+        elif event.get("type") == "rate_limit_event":
+            rate_limit = event
+    result.rate_limit = rate_limit
+    if not data:
+        result.reason = f"exit {code}, no result event: {stderr.strip()[:500]}"
         return result
     result.raw = data
     result.text = data.get("result") or ""

@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tests.kit.helpers import (BASE_PROJECT, approved_change, claude_answer, fake_calls,
+from tests.kit.helpers import (read, BASE_PROJECT, approved_change, claude_answer, fake_calls,
                                git)
 
 
@@ -12,7 +12,7 @@ GATED = BASE_PROJECT.replace(
 
 
 def metrics(root):
-    return json.loads((root / "changes/001/metrics.json").read_text())
+    return json.loads(read(root, "changes/001/metrics.json"))
 
 
 class WriteStepTests(unittest.TestCase):
@@ -46,12 +46,12 @@ class WriteStepTests(unittest.TestCase):
         root, runner, _ = self.build(claude_answer(files={"broken.txt": "x"}),
                                      claude_answer(files={"broken.txt": "y"}))
         runner.advance("1")
-        report = (root / "changes/001/gates.md").read_text()
+        report = read(root, "changes/001/gates.md")
         self.assertIn("- build: passed", report)
         self.assertIn("- test: FAILED (exit 1)", report)
         self.assertIn("Last 150 of 400 lines", report)
         self.assertNotIn("\n250\n", report)
-        log = (root / "changes/001/logs/round-2-test.log").read_text()
+        log = read(root, "changes/001/logs/round-2-test.log")
         self.assertIn("\n1\n", log)
 
     def test_gates_passing_move_on_to_verify(self):
@@ -85,7 +85,7 @@ class WriteStepTests(unittest.TestCase):
         root, runner, _ = self.build(claude_answer(files={"changes/001/approval.md": "forged"}))
         self.assertEqual(runner.advance("1"), "stopped")
         self.assertIn("records", metrics(root)["reason"])
-        self.assertNotIn("forged", (root / "changes/001/approval.md").read_text())
+        self.assertNotIn("forged", read(root, "changes/001/approval.md"))
 
     def test_writer_changing_nothing_is_a_failed_attempt(self):
         root, runner, _ = self.build(claude_answer(), claude_answer())
