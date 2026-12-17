@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from kit import agents
+from kit.gates import run_gates
 from kit.change import ChangeError, git
 from kit.state import Change
 
@@ -17,6 +18,7 @@ PROMPTS = Path(__file__).resolve().parent / "prompts"
 
 SPEC_FILE = "spec.md"
 APPROVAL_FILE = "approval.md"
+GATES_FILE = "gates.md"
 SEAMS_HEADING = "## Code seams"
 
 
@@ -85,6 +87,8 @@ class Runner:
         step = self.config.step("spec")
         spec_path = change.path(SPEC_FILE)
         while len(change.calls("spec")) < step["max_attempts"]:
+            if self._over_budget(change):
+                return self._stop_for_budget(change)
             attempt = len(change.calls("spec")) + 1
             prompt = render("spec", change_id=change.id,
                             intent_path=change.relative("intent.md"),
@@ -109,8 +113,93 @@ class Runner:
         self._stop(change, f"spec step failed {step['max_attempts']} time(s): {result.reason}")
 
     def _build(self, change):
-        # Filled by the write, gates, verify and integrate steps (slices 3 to 5).
-        raise ChangeError("the write step is not implemented yet")
+        steps = {"write": self._write, "gates": self._gates,
+                 "verify": self._verify, "integrate": self._integrate}
+        while change.state == "in-progress":
+            steps[change.metrics.setdefault("phase", "write")](change)
+        return change.state
+
+    def _next_phase(self, change, after):
+        # The order comes from route.toml (R1).
+        order = self.config.order
+        change.metrics["phase"] = order[order.index(after) + 1]
+        change.save()
+
+    def _write(self, change):
+        step = self.config.step("write")
+        attempts = len(change.calls("write"))
+        if attempts >= step["max_attempts"]:
+            # CA6: no call beyond the limit.
+            last = change.metrics.get("feedback") or "none"
+            return self._stop(change, f"the writer used all {step['max_attempts']} attempts; last feedback: {last}")
+        if self._over_budget(change):
+            return self._stop_for_budget(change)
+
+        feedback = change.metrics.get("feedback")
+        prompt = render(
+            "write", change_id=change.id,
+            intent_path=change.relative("intent.md"),
+            spec_path=change.relative(SPEC_FILE),
+            change_folder=change.relative("") + "/",
+            gate_names=", ".join(g["name"] for g in self.config.project["gates"]["commands"]),
+            feedback=(f"- why the last round failed: `{feedback}`\n" if feedback else ""))
+        result = agents.call_claude(
+            self.root, prompt, step["model"], step["effort"], step["max_turns"],
+            step["allowed_tools"], step["timeout_minutes"], env=self.env)
+
+        changed = self._changed_files(exclude=[change.relative("metrics.json")])
+        records = [p for p in changed if p.startswith(change.relative("") + "/")]
+        if result.ok and records:
+            result.ok, result.reason = False, f"the writer edited the change's records: {', '.join(records)}"
+        elif result.ok and not changed:
+            result.ok, result.reason = False, "the writer changed no file"
+        change.record_call("write", attempts + 1, result, self.clock())
+
+        if not result.ok:
+            # A failed attempt leaves nothing behind; the next one starts clean.
+            self._discard()
+            change.save()
+            if records:
+                return self._stop(change, result.reason)
+            self._commit(change, [], f"change {change.id}: write attempt {attempts + 1} failed")
+            return
+
+        self._next_phase(change, "write")
+        # CA2: every code commit of the change comes from its single writer.
+        self._commit(change, changed, f"change {change.id}: write attempt {attempts + 1}",
+                     trailers=[f"Change: {change.id}",
+                               f"Writer: {result.agent}/{result.model}"])
+
+    def _gates(self, change):
+        round_number = len(change.calls("write"))
+        run = run_gates(self.root, change, self.config.project["gates"]["commands"], round_number)
+        change.path(GATES_FILE).write_text(run.report, encoding="utf-8")
+        change.metrics.setdefault("gates", []).append(
+            {"round": round_number, "passed": run.passed, "at": self.clock().isoformat()})
+        if run.passed:
+            change.metrics["feedback"] = None
+            self._next_phase(change, "gates")
+        else:
+            # CA8: a failing gate goes back to the writer; the verifier does not run.
+            change.metrics["feedback"] = change.relative(GATES_FILE)
+            change.metrics["phase"] = "write"
+            change.save()
+        self._commit(change, [change.relative(GATES_FILE), *run.logs],
+                     f"change {change.id}: gates round {round_number} "
+                     + ("passed" if run.passed else "failed"))
+
+    def _verify(self, change):
+        raise ChangeError("the verify step is not implemented yet")
+
+    def _integrate(self, change):
+        raise ChangeError("the integrate step is not implemented yet")
+
+    def _over_budget(self, change):
+        return change.cost_usd >= self.config.project["budget"]["max_cost_usd"]
+
+    def _stop_for_budget(self, change):
+        ceiling = self.config.project["budget"]["max_cost_usd"]
+        return self._stop(change, f"cost ceiling reached: US$ {change.cost_usd:.2f} of US$ {ceiling}")
 
     # ---- helpers ------------------------------------------------------
 

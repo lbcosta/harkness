@@ -29,13 +29,13 @@ class ConfigTests(unittest.TestCase):
 
     def test_every_model_step_declares_model_and_effort(self):
         # CA9: a model step without an effort is refused.
-        route = BASE_ROUTE.replace('effort = "low"\nmax_attempts = 1\nmax_turns = 1\ntimeout_minutes = 1\nallowed_tools = ["Read", "Edit"]',
-                                   'max_attempts = 1\nmax_turns = 1\ntimeout_minutes = 1\nallowed_tools = ["Read", "Edit"]')
+        route = BASE_ROUTE.replace('effort = "low"\nmax_attempts = 2\nmax_turns = 1\ntimeout_minutes = 1\nallowed_tools = ["Read", "Edit"]',
+                                   'max_attempts = 2\nmax_turns = 1\ntimeout_minutes = 1\nallowed_tools = ["Read", "Edit"]')
         self.assertRejected("step 'write' is missing ['effort']", route=route)
 
     def test_blank_model_is_refused(self):
         # CA9
-        route = BASE_ROUTE.replace('model = "verifier-model"', 'model = " "')
+        route = BASE_ROUTE.replace('model = "gemini-verifier"', 'model = " "')
         self.assertRejected("needs a non-empty 'model'", route=route)
 
     def test_write_cannot_run_before_approval(self):

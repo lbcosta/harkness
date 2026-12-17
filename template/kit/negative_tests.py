@@ -39,7 +39,7 @@ name = "write"
 agent = "claude"
 model = "writer-model"
 effort = "low"
-max_attempts = 1
+max_attempts = 2
 max_turns = 1
 timeout_minutes = 1
 allowed_tools = ["Read", "Edit"]
@@ -52,7 +52,7 @@ done_when = "gates pass"
 [[steps]]
 name = "verify"
 agent = "agy"
-model = "verifier-model"
+model = "gemini-verifier"
 effort = "low"
 timeout_minutes = 1
 max_rejections = 2
@@ -95,7 +95,11 @@ def _without_verify(route):
 # (CA, description, change to route.toml)
 SCENARIOS = [
     ("CA3", "verifier uses the writer's model",
-     lambda r: r.replace('model = "verifier-model"', 'model = "writer-model"')),
+     lambda r: r.replace('model = "gemini-verifier"', 'model = "writer-model"')),
+    ("CA3", "verifier run by agy uses a Claude model",
+     lambda r: r.replace('model = "gemini-verifier"', 'model = "claude-opus-5-5"')),
+    ("CA3", "fallback is the writer's model with an effort suffix",
+     lambda r: r.replace('fallback_model = "fallback-model"', 'fallback_model = "writer-model-medium"')),
     ("CA3", "verifier from the writer's provider",
      lambda r: r.replace('agent = "agy"', 'agent = "claude"')),
     ("CA3", "fallback verifier uses the writer's model",
@@ -213,11 +217,64 @@ def ca22_spec_without_seams_is_refused():
     return _state(root) == "stopped", f"state {_state(root)}"
 
 
+def _approved(claude_after_spec, route=BASE_ROUTE, project=BASE_PROJECT, spec_cost=0.1):
+    root = _repo(route, project)
+    env = _fake(root, {"claude": [claude_ok({"changes/001/spec.md": SPEC_OK}, cost=spec_cost),
+                                  *claude_after_spec]})
+    _run_kit(root, "new", "x")
+    _run_kit(root, "advance", "1", env=env)
+    _run_kit(root, "approve", "1", "--by", "negative tests", env=env)
+    return root, env
+
+
+def _agents(env):
+    return [json.loads(line)["agent"] for line in _fake_calls(env)]
+
+
+def ca8_broken_test_stops_before_the_verifier():
+    project = BASE_PROJECT.replace('run = "true"', 'run = "test ! -f broken.txt"')
+    root, env = _approved([claude_ok({"broken.txt": "x"}), claude_ok({"broken.txt": "y"})],
+                          project=project)
+    _run_kit(root, "advance", "1", env=env)
+    agents = _agents(env)
+    return "agy" not in agents and _state(root) == "stopped", f"calls {agents}, state {_state(root)}"
+
+
+def ca6_attempt_limit():
+    failing = {"exit": 1, "stdout": {"type": "result", "subtype": "error_max_turns", "is_error": True,
+                                     "terminal_reason": "max_turns", "total_cost_usd": 0.1}}
+    root, env = _approved([failing, failing, claude_ok({"a.py": "third"})])
+    _run_kit(root, "advance", "1", env=env)
+    calls = len(_fake_calls(env))
+    return calls == 3 and _state(root) == "stopped", f"{calls} calls (spec + writer), state {_state(root)}"
+
+
+def ca6_time_limit():
+    route = BASE_ROUTE.replace('timeout_minutes = 1\nallowed_tools = ["Read", "Edit"]',
+                               'timeout_minutes = 0.02\nallowed_tools = ["Read", "Edit"]')
+    slow = dict(claude_ok({"a.py": "late"}), sleep=10)
+    root, env = _approved([slow, slow], route=route)
+    result = _run_kit(root, "advance", "1", env=env)
+    reason = json.loads((root / "changes/001/metrics.json").read_text())["calls"][-1]["reason"]
+    return _state(root) == "stopped" and "time limit" in reason, reason or result.stderr
+
+
+def ca6_cost_ceiling():
+    root, env = _approved([claude_ok({"a.py": "x"})], spec_cost=20)
+    _run_kit(root, "advance", "1", env=env)
+    calls = len(_fake_calls(env))
+    return calls == 1 and _state(root) == "stopped", f"{calls} call(s), state {_state(root)}"
+
+
 # (CA, description, function returning (blocked, detail))
 FLOW_SCENARIOS = [
     ("CA22", "unapproved spec is not built", ca22_unapproved_spec_is_not_built),
     ("CA22", "state forced to in-progress without approval", ca22_forced_state_without_approval_is_refused),
     ("CA22", "spec without code seams", ca22_spec_without_seams_is_refused),
+    ("CA8", "broken test stops before the verifier", ca8_broken_test_stops_before_the_verifier),
+    ("CA6", "writer attempt limit", ca6_attempt_limit),
+    ("CA6", "writer time limit", ca6_time_limit),
+    ("CA6", "cost ceiling", ca6_cost_ceiling),
 ]
 
 

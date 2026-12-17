@@ -165,10 +165,14 @@ def _validate_model_step(step):
 
 def _validate_limits(by_name):
     checks = [
-        ("spec", "max_attempts"), ("spec", "max_turns"), ("spec", "timeout_minutes"),
-        ("write", "max_attempts"), ("write", "max_turns"), ("write", "timeout_minutes"),
-        ("verify", "timeout_minutes"), ("verify", "max_rejections"),
+        ("spec", "max_attempts"), ("spec", "max_turns"),
+        ("write", "max_attempts"), ("write", "max_turns"),
+        ("verify", "max_rejections"),
     ]
+    for name in ("spec", "write", "verify"):
+        value = by_name[name]["timeout_minutes"]
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+            raise ConfigError(f"route.toml: step {name!r} needs timeout_minutes as a positive number")
     for name, key in checks:
         value = by_name[name][key]
         if not isinstance(value, int) or isinstance(value, bool) or value < 1:
@@ -179,16 +183,31 @@ def _validate_limits(by_name):
             raise ConfigError(f"route.toml: step {name!r} needs allowed_tools as a list of strings")
 
 
+EFFORT_SUFFIXES = ("-low", "-medium", "-high", "-xhigh", "-max")
+
+
+def _base_model(model):
+    # "claude-sonnet-5-5-medium" names the same model as "claude-sonnet-5-5".
+    for suffix in EFFORT_SUFFIXES:
+        if model.endswith(suffix):
+            return model[: -len(suffix)]
+    return model
+
+
 def _validate_verifier(write, verify):
     # R3: another provider verifies; the fallback may share the writer's
     # provider but never its model.
     if AGENT_PROVIDERS[verify["agent"]] == AGENT_PROVIDERS[write["agent"]]:
         raise ConfigError("route.toml: the verifier must come from a different provider than the writer")
-    if verify["model"] == write["model"]:
+    # The AGY also serves Claude models, so the agent alone does not prove the
+    # verifier is Gemini (ADR 0002).
+    if verify["agent"] == "agy" and not verify["model"].startswith("gemini-"):
+        raise ConfigError("route.toml: the verifier run by agy must use a Gemini model")
+    if _base_model(verify["model"]) == _base_model(write["model"]):
         raise ConfigError("route.toml: the verifier must not use the writer's model")
     if verify["fallback_agent"] not in AGENT_PROVIDERS:
         raise ConfigError(f"route.toml: unknown fallback_agent {verify['fallback_agent']!r}")
-    if verify["fallback_model"] == write["model"]:
+    if _base_model(verify["fallback_model"]) == _base_model(write["model"]):
         raise ConfigError("route.toml: the fallback verifier must not use the writer's model")
     for key in ("fallback_model", "fallback_effort"):
         if not isinstance(verify[key], str) or not verify[key].strip():

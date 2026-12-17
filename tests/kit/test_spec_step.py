@@ -44,8 +44,8 @@ class SpecStepTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--model") + 1], "writer-model")
         self.assertEqual(argv[argv.index("--max-turns") + 1], "1")
         self.assertEqual(argv[argv.index("--setting-sources") + 1], "project")
+        self.assertEqual(argv[argv.index("--effort") + 1], "low")
         settings = json.loads(argv[argv.index("--settings") + 1])
-        self.assertEqual(settings["effortLevel"], "low")
         self.assertTrue(settings["sandbox"]["enabled"])
         self.assertIn("Bash(git push:*)", argv[argv.index("--disallowedTools") + 1])
 
