@@ -171,3 +171,39 @@ class PathMatchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishTests(unittest.TestCase):
+    def test_branch_is_on_the_remote_from_kit_new(self):
+        from tests.kit.helpers import make_repo
+        from kit import config
+        from kit.change import new_change
+        root = make_repo(self)
+        new_change(root, config.load(root), "x")
+        self.assertTrue(git(root, "ls-remote", "origin", "change/001"))
+
+    def test_stopped_change_branch_is_pushed_with_its_records(self):
+        # The issue points at a branch that exists on GitHub, at its last state.
+        root, runner, _ = approved_change(self, answers=[
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(report_text([finding(code="security:prompt-injection")])))])
+        self.assertEqual(runner.advance("1"), "stopped")
+        remote = json.loads(git(root, "show", "origin/change/001:changes/001/metrics.json"))
+        self.assertEqual(remote["state"], "stopped")
+
+    def test_refused_push_at_kit_new_leaves_nothing_and_explains(self):
+        from tests.kit.helpers import make_repo
+        from kit import config
+        from kit.change import ChangeError, new_change
+        root = make_repo(self)
+        git(root, "remote", "set-url", "origin", str(root / "missing-remote"))
+        with self.assertRaises(ChangeError) as caught:
+            new_change(root, config.load(root), "x")
+        self.assertIn("not created", str(caught.exception))
+        self.assertEqual(git(root, "branch", "--list", "change/*"), "")
+        self.assertEqual(git(root, "branch", "--show-current"), "main")
+
+    def test_private_email_refusal_gets_the_noreply_hint(self):
+        from kit.forge import push_hint
+        message = push_hint("remote: error: GH007: Your push would publish a private email address.")
+        self.assertIn("users.noreply.github.com", message)

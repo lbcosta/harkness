@@ -72,6 +72,15 @@ def new_change(root, config, intent, now=None, fixes=None):
 
     git(root, "add", str(folder.relative_to(root)))
     git(root, "commit", "--quiet", "-m", f"change {change_id}: intent")
+    try:
+        # The branch is on GitHub from the start, so a warning issue can point
+        # at it, and a push the remote refuses shows up before any model runs.
+        git(root, "push", "--quiet", "-u", "origin", branch)
+    except ChangeError as error:
+        from kit.forge import push_hint
+        git(root, "checkout", "--quiet", base)
+        git(root, "branch", "--quiet", "-D", branch)
+        raise ChangeError(f"change {change_id} not created: {push_hint(str(error))}") from None
     # The kit always leaves the repository on the base branch, so the next
     # run imports the kit and reads the configuration from there.
     git(root, "checkout", "--quiet", base)

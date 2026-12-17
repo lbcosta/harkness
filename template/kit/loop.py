@@ -8,6 +8,7 @@ import hashlib
 import re
 import os
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -79,9 +80,19 @@ class Runner:
 
     def _back_to_base(self):
         base = self.config.project["merge"]["base_branch"]
-        if git(self.root, "branch", "--show-current") != base:
+        current = git(self.root, "branch", "--show-current")
+        if current.startswith("change/"):
+            self._publish(current)
+        if current != base:
             self._discard()
             git(self.root, "checkout", "--quiet", base)
+
+    def _publish(self, branch):
+        """Pushes the change's branch so GitHub shows where it stands."""
+        try:
+            Forge(self.root, self.env).push(branch)
+        except ChangeError as error:
+            print(f"kit: warning: {error}", file=sys.stderr)
 
     def _advance(self, change_id):
         change = self._open(change_id)
@@ -508,6 +519,8 @@ class Runner:
         for excerpt in diff_excerpts(self.root, base, self._records_exclude(change)):
             body += ["```diff", excerpt, "```", ""]
         entry = {"why": why, "at": self.clock().isoformat()}
+        # The issue points at the branch, so it must be on GitHub first.
+        self._publish(change.branch)
         try:
             entry["issue"] = Forge(self.root, self.env).issue(
                 f"Change {change.id}: {why}"[:120], "\n".join(body))
