@@ -3,7 +3,7 @@
 **Tipo:** produto novo
 **Fase atual:** 4. Implementação — M1 fechado; M2 no `lbcosta/imagin3d`
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** o Leo aprova o plano do M2 em fatias ([versão em homologação](04-versao-em-homologacao.md)); depois, fatia 1.
+**Próximo passo:** o Leo revisa a fatia 1 do M2 (esqueleto e configuração do `kit`); plano em [versão em homologação](04-versao-em-homologacao.md).
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -31,6 +31,7 @@
 | 2026-12-17 | 3 | ADRs 0009–0014 e roadmap revisado aceitos; merge do PR 3 | Leo |
 | 2026-12-17 | 4 | Verificador sem limite de turnos, só com o de 30 minutos: o AGY não oferece limite de turnos (spike S1) | Leo |
 | 2026-12-17 | 4 | Merge do PR 4 com o resultado dos spikes: M1 fechado | Leo |
+| 2026-12-17 | 4 | Plano do M2 em 7 fatias aprovado (merge do PR 7) | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.

@@ -1,0 +1,54 @@
+# The route of a change: the steps run in the order written here (R1).
+# The kit refuses a step out of this order and rejects a route that breaks
+# its invariants: spec before approve before write, gates before verify,
+# verify before integrate, and verify is always present (R3, R8, R23).
+#
+# Values marked "to be decided" have no agreed number yet. The kit refuses
+# to run until they are set.
+
+[[steps]]
+name = "spec"
+agent = "claude"
+# model = "to be decided"
+# effort = "to be decided"
+# max_attempts = to be decided
+max_turns = 20
+timeout_minutes = 30
+allowed_tools = ["Read", "Grep", "Glob", "Write(changes/*/spec.md)"]
+done_when = "changes/NNN/spec.md exists and has a '## Code seams' section"
+
+[[steps]]
+name = "approve"
+done_when = "a human ran `kit approve NNN` and changes/NNN/approval.md exists"
+
+[[steps]]
+name = "write"
+agent = "claude"
+# model = "to be decided"
+# effort = "to be decided"
+# max_attempts = to be decided
+max_turns = 60
+timeout_minutes = 60
+allowed_tools = ["Read", "Grep", "Glob", "Edit", "Write"]
+done_when = "the writer finished without a denial or a stop"
+
+[[steps]]
+name = "gates"
+done_when = "every command in [gates] of ai-kit.toml exited 0"
+
+[[steps]]
+name = "verify"
+agent = "agy"
+# model = "to be decided"
+# effort = "to be decided"
+# The AGY has no turn limit, so verification has only a time limit.
+timeout_minutes = 30
+max_rejections = 2
+fallback_agent = "claude"
+# fallback_model = "to be decided; never the writer's model"
+# fallback_effort = "to be decided"
+done_when = "a verification report with no coded finding"
+
+[[steps]]
+name = "integrate"
+done_when = "the kit merged the change, or it waits for a human because of [merge] human_review_paths"

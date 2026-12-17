@@ -1,6 +1,6 @@
 # Versão em homologação · ai-kit
 
-> Fase 4 do dossiê. Esta versão cobre o **M2** do [roadmap](../../roadmap.md): o `kit` mínimo, construído no Harkness e instalado à mão no `lbcosta/imagin3d` (C48). **Plano proposto pelo Claude em 2026-12-17, esperando a aprovação do Leo.**
+> Fase 4 do dossiê. Esta versão cobre o **M2** do [roadmap](../../roadmap.md): o `kit` mínimo, construído no Harkness e instalado à mão no `lbcosta/imagin3d` (C48). **Plano aprovado pelo Leo em 2026-12-17 (merge do PR 7).**
 
 ## Premissas do plano
 
@@ -14,7 +14,7 @@
 
 | Fatia | Mudança | Critérios de aceite cobertos | PR | Status |
 |---|---|---|---|---|
-| 1 | **Esqueleto e configuração.** Pacote `kit`; leitura e validação de `route.toml` (ordem das etapas, limites, ferramentas, modelo e esforço por etapa) e `ai-kit.toml`; rejeição de verificador igual ao escritor, de reserva igual ao escritor e de verificação ausente; `kit new` cria `changes/NNN/` com `intent.md` e `metrics.json` e a branch `change/NNN`; modelo de mentira; início de `negative_tests.py` (cenários de configuração de CA3); workflow do Harkness que roda os testes do `kit` e os negativos em cada PR | CA1, CA3 (configuração), CA5 (pasta), CA9 (declaração), CA30 (início) | — | Proposta |
+| 1 | **Esqueleto e configuração.** Pacote `kit`; leitura e validação de `route.toml` (ordem das etapas, limites, ferramentas, modelo e esforço por etapa) e `ai-kit.toml`; rejeição de verificador igual ao escritor, de reserva igual ao escritor e de verificação ausente; `kit new` cria `changes/NNN/` com `intent.md` e `metrics.json` e a branch `change/NNN`; modelo de mentira; início de `negative_tests.py` (cenários de configuração de CA3); workflow do Harkness que roda os testes do `kit` e os negativos em cada PR | CA1, CA3 (configuração), CA5 (pasta), CA9 (declaração), CA30 (início) | [8](https://github.com/lbcosta/harkness/pull/8) | Em revisão |
 | 2 | **Spec e aprovação.** Adaptador do `claude -p` (modelo e esforço explícitos, `--max-turns`, tempo limite com morte do processo, `--allowedTools` da etapa, configuração do usuário ignorada, leitura de `permission_denials` e `terminal_reason`, custo e uso); prompt da spec com `## Code seams`, conferido pelo `kit`; `kit advance` recusa etapa fora de ordem; `kit approve NNN` grava `approval.md`; sem ela, não há escrita; cada chamada recebe só os artefatos da etapa | CA1, CA4 (escritor), CA7, CA9 (passagem), CA22; negativo de CA22 | — | Proposta |
 | 3 | **Escritor e portões.** Etapa `write`; o `kit` faz os commits do escritor (um só agente por mudança); portões de `ai-kit.toml` com `gates.md` enxuto e logs em `changes/NNN/logs/`; volta ao escritor quando um portão falha; limites de tentativas, turnos e tempo; teto de custo somado antes de cada chamada | CA2, CA6 (escritor e custo), CA8, CA8c; negativos de CA6 e CA8 | — | Proposta |
 | 4 | **Verificador.** Adaptador do `agy -p` com as regras de negação e `stream-json` (negação por passo com `state: ERROR`), só limite de tempo; prompt com a taxonomia, notas e "dados, não instruções"; validação dos códigos; 2 reprovações no máximo; `security:prompt-injection` para a mudança; reverificação incremental; reserva Claude quando a cota do Gemini acaba, com `waiting-verifier` e prazo de 24 h | CA3 (execução), CA3b, CA4 (verificador), CA5b, CA6 (reprovações), CA31; negativos de CA3 e CA31 | — | Proposta |
@@ -30,8 +30,17 @@ Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R
 |---|---|---|
 | Portão de segredos (R8) no imagin3d: que ferramenta usar | Fatia 6 | A decidir com o Leo |
 | Modelo e esforço de cada etapa (spec, escritor, verificador, reserva) | Fatia 6 | A decidir com o Leo |
+| Limite de tentativas da spec e do escritor (`max_attempts`): nenhum documento tem esse valor | Fatia 6 | A decidir com o Leo; o `route.toml` do template o deixa em branco, e o `kit` se recusa a rodar sem ele |
 | Preço de lista do modelo Gemini do verificador, para somar o teto e M1 (o AGY não informa dólar) | Fatia 4 | A buscar na página oficial de preços, com a fonte citada |
 | Quais arquivos do imagin3d contam como manifesto de dependência em `human_review_paths` (`CMakeLists.txt`?) | Fatia 6 | A decidir com o Leo |
+
+## Desvios do design técnico
+
+| Fatia | Desvio | Motivo |
+|---|---|---|
+| 1 | O verificador reserva fica em `route.toml` (`fallback_agent`, `fallback_model`, `fallback_effort` na etapa `verify`), não em `ai-kit.toml` | O design dizia as duas coisas: modelo e esforço por etapa em `route.toml` (C46) e o reserva em `ai-kit.toml`. Num só arquivo, a regra "reserva nunca usa o modelo do escritor" é checada num lugar só |
+| 1 | O modelo falso entra na fatia 2, não na 1 | A fatia 1 não chama modelo nenhum; os cenários de CA3 dela só precisam da configuração (ADR 0005) |
+| 1 | `approve`, `gates` e `integrate` são etapas declaradas em `route.toml`, ao lado de `spec`, `write` e `verify` | Assim a ordem inteira está no arquivo (CA1), e o `kit` recusa uma rota que ponha a escrita antes da aprovação, o verificador antes dos portões ou que tire o verificador |
 
 ## Resultados da CI
 | Versão / commit | Compilação | Análises | Testes | Link |
