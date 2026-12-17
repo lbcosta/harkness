@@ -50,12 +50,19 @@ class Change:
         self.save()
 
     def record_call(self, step, attempt, result, now):
-        entry = {"step": step, "attempt": attempt, "at": now.isoformat(), **result.record()}
+        entry = {"step": step, "round": self.round, "attempt": attempt,
+                 "at": now.isoformat(), **result.record()}
         self.metrics["calls"].append(entry)
         self.save()
 
-    def calls(self, step):
-        return [c for c in self.metrics["calls"] if c["step"] == step]
+    @property
+    def round(self):
+        # A round is one write-gates-verify cycle; a rejection opens the next.
+        return self.metrics.get("round", 1)
+
+    def calls(self, step, this_round=False):
+        return [c for c in self.metrics["calls"] if c["step"] == step
+                and (not this_round or c.get("round", 1) == self.round)]
 
     @property
     def cost_usd(self):

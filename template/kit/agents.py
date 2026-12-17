@@ -38,7 +38,8 @@ class CallResult:
     raw: dict = field(default_factory=dict)
 
     def record(self):
-        return {
+        extra = {"cost_unknown": True} if self.raw.get("cost_unknown") else {}
+        return {**extra,
             "agent": self.agent, "provider": self.provider, "model": self.model,
             "effort": self.effort, "ok": self.ok, "reason": self.reason,
             "cost_usd": self.cost_usd, "usage": self.usage, "seconds": round(self.seconds, 3),
@@ -115,6 +116,81 @@ def call_claude(cwd, prompt, model, effort, max_turns, allowed_tools, timeout_mi
         result.reason = f"tool denied: {', '.join(tools)}"
     elif terminal != "completed":
         result.reason = f"stopped: {terminal or 'no terminal_reason'}"
+    else:
+        result.ok = True
+    return result
+
+
+# The verifier only reads: writing, commands, URLs and MCP are denied in the
+# call itself (spike S1). Without these rules the AGY writes and runs freely.
+AGY_DENY = ["write_file(*)", "command(*)", "execute_url(*)", "read_url(*)", "mcp(*)"]
+
+
+def agy_argv(env, prompt, model, effort):
+    settings = {"permissions": {"deny": AGY_DENY}}
+    # In the AGY the effort is part of the model name (gemini-4-neon-medium).
+    return [*_command("agy", env), "-p", prompt,
+            "--output-format", "stream-json",
+            "--model", f"{model}-{effort}",
+            "--settings", json.dumps(settings)]
+
+
+def parse_agy_stream(stdout):
+    """Returns (final event, denied steps) from the AGY's stream-json output.
+
+    A denied tool exits 0 with status SUCCESS and an empty stderr; it shows
+    only as a step with state ERROR in the stream (spike S1).
+    """
+    final, denied = {}, []
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("state") == "ERROR":
+            denied.append(event)
+        if "status" in event or "usage" in event:
+            final = event
+    return final, denied
+
+
+def agy_cost(usage, prices):
+    """List-price cost, or None when the model has no price in ai-kit.toml.
+
+    Input counts at the full price, with no cache discount (C29).
+    """
+    if not prices:
+        return None
+    return (usage.get("input_tokens", 0) * prices["input_usd_per_mtok"]
+            + usage.get("output_tokens", 0) * prices["output_usd_per_mtok"]) / 1_000_000
+
+
+def call_agy(cwd, prompt, model, effort, timeout_minutes, prices=None, env=None):
+    env = dict(env if env is not None else os.environ)
+    argv = agy_argv(env, prompt, model, effort)
+    code, stdout, stderr, timed_out, seconds = _run(argv, cwd, timeout_minutes * 60, env)
+    result = CallResult(agent="agy", provider="google", model=model, effort=effort,
+                        ok=False, seconds=seconds)
+    if timed_out:
+        result.reason = f"time limit of {timeout_minutes} min reached"
+        return result
+    final, denied = parse_agy_stream(stdout)
+    result.raw = final
+    result.usage = final.get("usage") or {}
+    cost = agy_cost(result.usage, prices)
+    if cost is None:
+        result.raw = dict(final, cost_unknown=True)
+    else:
+        result.cost_usd = cost
+    result.text = final.get("response") or final.get("result") or final.get("text") or ""
+    if code != 0 or final.get("status") != "SUCCESS":
+        reason = final.get("finished_reason") or stderr.strip()[:500] or "no final event"
+        result.reason = f"exit {code}, status {final.get('status')}, {reason}"
+    elif denied:
+        result.reason = f"{len(denied)} tool step(s) denied"
     else:
         result.ok = True
     return result
