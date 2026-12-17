@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 3. Design técnico — retorno para aplicar C19–C39 (passo 6 da Fase 0)
-**Progresso:** 1 ✅ → 2 ✅ → 3 🔵 → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** Leo revisa o design técnico revisado (gate da fase 3); depois, ADRs e roadmap.
+**Fase atual:** 4. Implementação — aguardando as ADRs e o roadmap do retorno (C19–C47) e a escolha do produto do marco M2
+**Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
+**Próximo passo:** ADRs novas e roadmap revisado, para revisão do Leo; depois, merge do PR 3.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -26,6 +26,8 @@
 | 2026-12-17 | 2 | Gate da fase 2 (retorno): PRD com R29–R33 e plano de medição com M5 aprovados (C19–C39) | Leo |
 | 2026-12-17 | 3 | Sem teto de linhas para o `kit` (o de 800 linhas foi proposta do Claude, sem medição); o único teto de linhas é o da instrução fixa (R26). Pede ADR nova, porque a ADR 0005 cita o teto | Leo |
 | 2026-12-17 | 2 | Valores iniciais: teto de US$ 15 por mudança; 24 h de espera pela conferência do Gemini; issue de aviso em inglês | Leo |
+| 2026-12-17 | 3 | Adendo C40–C47 aceito: 2 reprovações por mudança, seams na spec, só achados com código reprovam, saída enxuta dos portões, reverificação incremental, modelo e esforço fixados, teto de cota de 85% quando houver medição; turnos mantidos | Leo |
+| 2026-12-17 | 3 | Gate da fase 3 (retorno): design técnico com C19–C47 e taxonomia aprovados | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.

@@ -2,7 +2,7 @@
 
 > Aprovado pelo Leo em 2026-12-16 (gate da fase 2). Recorte do MVP: automatizar o laço de entrega.
 > Revisado no passo 5 da Fase 0 com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18). Cada linha alterada cita o item que a mudou.
-> Revisado de novo com as decisões do passo 6 (C19–C39), em retorno à fase 2; **aprovado pelo Leo em 2026-12-17**.
+> Revisado de novo com as decisões do passo 6 (C19–C39), em retorno à fase 2; **aprovado pelo Leo em 2026-12-17**. Depois, com o adendo C40–C47 (falso bloqueio e governança do rpf), aceito pelo Leo no mesmo dia.
 
 **Hipótese de origem:** [Hipótese priorizada](01-hipotese-priorizada.md)
 
@@ -45,11 +45,11 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | R2 | Cada mudança tem um único agente escritor | Must |
 | R3 | Toda mudança é verificada depois do escritor por um agente de fora, de outro fornecedor (Gemini, se o escritor é Claude). Com a cota desse fornecedor esgotada, vale outro modelo do mesmo fornecedor do escritor; nunca o mesmo modelo. Uma mudança verificada só por esse reserva não é integrada: espera a conferência do Gemini quando a cota voltar e, passado um prazo configurável, vai ao humano, que decide (C20). A verificação não pode ser desligada (C4, exceção a D3) | Must |
 | R4 | Cada mudança registra o modelo e o fornecedor do escritor e do verificador (C4) | Must |
-| R5 | Agentes não conversam entre si: cada etapa lê e escreve artefatos (issue, spec, ADR, PR, relatório), guardados numa pasta por mudança. Cada achado do verificador leva um código de uma lista fixa de 5 a 7 códigos (C31) | Must |
-| R6 | Cada etapa tem critério de término explícito, um limite de tentativas, um limite de turnos e um limite de tempo; a mudança tem um teto de custo em dólar a preço de lista, somado pelo `kit`. Ao atingir qualquer limite, a mudança para e vai ao humano: o `kit` abre uma issue no GitHub com o motivo e até três trechos do diff, sem relatório diário (C27, C28, C33). Os limites são configuráveis; os valores iniciais estão no [design técnico](03-decisao-tecnica.md) e são revistos no primeiro bloco de 10 PRs | Must |
+| R5 | Agentes não conversam entre si: cada etapa lê e escreve artefatos (issue, spec, ADR, PR, relatório), guardados numa pasta por mudança. Cada achado do verificador leva um código de uma lista fixa de 5 a 7 códigos (C31). Só achados com código reprovam; observações de estilo ou complexidade vão como nota, sem reprovar (C43) | Must |
+| R6 | Cada etapa tem critério de término explícito, um limite de tentativas, um limite de turnos e um limite de tempo; a mudança tem um teto de custo em dólar a preço de lista, somado pelo `kit`. A verificação reprova no máximo duas vezes por mudança: na segunda reprovação, a mudança para (C40). Antes de cada etapa, se a medição de uso da assinatura existir e mostrar mais que um limiar configurável da janela de 5 horas ou do limite semanal, a etapa não começa e a mudança espera a cota (C47). Ao atingir qualquer limite, a mudança para e vai ao humano: o `kit` abre uma issue no GitHub com o motivo e até três trechos do diff, sem relatório diário (C27, C28, C33). Os limites são configuráveis; os valores iniciais estão no [design técnico](03-decisao-tecnica.md) e são revistos no primeiro bloco de 10 PRs | Must |
 | R7 | Cada agente recebe só os artefatos da sua etapa, não o histórico das anteriores | Must |
-| R8 | Portões determinísticos (build, testes, lint, segredos) rodam antes de qualquer verificação por LLM. A partir do marco M4, um portão de tamanho do diff, com limite configurável, entra nessa lista (C39) | Must |
-| R9 | Cada etapa declara o modelo que usa, e a governança recomenda o mais barato que dê conta da tarefa | Should |
+| R8 | Portões determinísticos (build, testes, lint, segredos) rodam antes de qualquer verificação por LLM. A partir do marco M4, um portão de tamanho do diff, com limite configurável, entra nessa lista (C39). A saída dos portões entregue ao escritor é enxuta: uma linha por portão que passou, um trecho limitado do que falhou, e o log completo em disco (C44) | Must |
+| R9 | Cada etapa declara o modelo e o esforço que usa, e o `kit` passa os dois em cada chamada, sem herdar a configuração do usuário (C46); a governança recomenda o mais barato que dê conta da tarefa | Should |
 | R10 | A governança documenta quando um agente novo pode existir: contexto separado, permissões separadas, fornecedor separado ou paralelismo real | Should |
 | R11 | Tarefas longas usam arquivo de progresso, uma feature por vez; o estado crítico fica em arquivo, e a compactação é tardia, com limiar configurável onde o harness permitir (D4, C14) | Should |
 | R12 | Um problema de segurança encontrado por um agente é confirmado por outro, de preferência de outro fornecedor | Should |
@@ -90,7 +90,7 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | ID | Requisito | Prioridade |
 |---|---|---|
 | R22 | Há um roteiro para cada jornada fora do laço de entrega, escrito quando o produto chegar a ela; "definir o produto" aponta para a skill /sdlc (C11) | Should |
-| R23 | Antes de construir uma mudança, existe uma spec, e o humano a aprova; depois da aprovação, construção, portões, verificação e integração seguem sem ele (C16) | Must |
+| R23 | Antes de construir uma mudança, existe uma spec, e o humano a aprova; depois da aprovação, construção, portões, verificação e integração seguem sem ele (C16). A spec traz uma seção de code seams: arquivos, símbolos e linhas onde a mudança deve acontecer, e o que mais depende deles (C41) | Must |
 
 ### Distribuição
 
@@ -116,13 +116,15 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | CA3b | R3 | Uma mudança aprovada só pelo verificador reserva não é integrada até o Gemini aprová-la; passado o prazo configurado sem essa conferência, o `kit` abre uma issue para o humano e continua sem integrar. |
 | CA4 | R4 | O registro de cada mudança entregue traz modelo e fornecedor do escritor e do verificador. |
 | CA5 | R5 | Ao fim de uma mudança, a pasta dela contém os artefatos de cada etapa, e nenhuma etapa recebeu mensagem direta de outra. |
-| CA5b | R5 | Todo achado num relatório de verificação traz um código da lista fixa; um relatório com código fora da lista é rejeitado pelo `kit` e conta como tentativa do verificador. |
-| CA6 | R6 | Ao atingir o limite de tentativas, de turnos ou de tempo numa etapa, ou o teto de custo da mudança, a mudança para; não há tentativa, turno ou chamada além do limite. |
+| CA5b | R5 | Todo achado num relatório de verificação traz um código da lista fixa; um relatório com código fora da lista é rejeitado pelo `kit` e conta como tentativa do verificador. Um relatório só com notas, sem achado com código, aprova a mudança. |
+| CA6 | R6 | Ao atingir o limite de tentativas, de turnos ou de tempo numa etapa, ou o teto de custo da mudança, a mudança para; não há tentativa, turno ou chamada além do limite. Na segunda reprovação do verificador, a mudança para sem uma terceira rodada de escrita. |
+| CA6c | R6 | Com a medição de uso disponível e acima do limiar configurado, a etapa seguinte não começa e a mudança fica esperando a cota; sem medição, o `kit` registra que o teto de cota não está ativo. |
 | CA6b | R6 | Quando a mudança para, existe uma issue no GitHub com o motivo da parada e no máximo três trechos do diff. |
 | CA7 | R7 | Ao iniciar uma etapa, o contexto entregue ao agente é a lista de artefatos dela, sem a transcrição das etapas anteriores. |
 | CA8 | R8 | Ao abrir uma mudança com um teste quebrado, os portões falham e o verificador LLM não roda. |
 | CA8b | R8 | A partir do M4, uma mudança com diff acima do limite configurado falha no portão de tamanho e o verificador LLM não roda. |
-| CA9 | R9 | Cada etapa do roteiro tem um modelo declarado. |
+| CA8c | R8 | Com um portão que passa e outro que falha, o arquivo de portões entregue ao escritor tem uma linha para o que passou e no máximo um trecho limitado do que falhou, e o log completo fica em disco. |
+| CA9 | R9 | Cada etapa do roteiro tem um modelo e um esforço declarados, e cada chamada do `kit` passa os dois explicitamente. |
 | CA10 | R10 | O documento de governança lista os quatro motivos para criar um agente. |
 | CA11 | R11 | Numa tarefa que atravessa mais de uma sessão, o arquivo de progresso registra o estado e a próxima etapa ao fim de cada sessão. |
 | CA12 | R12 | Ao registrar um achado de segurança, o status dele só passa a "confirmado" depois da análise de um segundo agente. |
@@ -135,7 +137,7 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | CA19 | R20 | Ao pedir o relatório de auditoria, ele mostra cada métrica do projeto ao lado da linha de base. |
 | CA20 | R21 | Para cada falha que chegou à integração, existe um postmortem ligado a uma mudança de sistema, e o postmortem registra qual degrau da escada a correção usou e, se não foi o primeiro, por que os degraus acima não serviam. |
 | CA21 | R22 | Quando o produto chega a uma jornada fora do laço, existe um roteiro para ela. |
-| CA22 | R23 | Nenhuma mudança é construída sem uma spec aprovada pelo humano na pasta dela. |
+| CA22 | R23 | Nenhuma mudança é construída sem uma spec aprovada pelo humano na pasta dela, e a spec tem a seção de code seams. |
 | CA23 | R24 | Ao criar um repositório pelo "Use this template", o projeto novo roda o laço de entrega numa primeira mudança sem copiar nada à mão. |
 | CA24 | R25 | Num projeto recém-criado, nenhum subagente, hook de agente ou papel extra está ligado, e o documento de governança traz, para cada um, o gatilho de entrada e o de saída. |
 | CA25 | R26 | O CI do projeto falha se a instrução fixa passar do teto de linhas. |
