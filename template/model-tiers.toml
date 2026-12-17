@@ -1,0 +1,78 @@
+# Which model each provider has at each tier (R34). Tier 1 is the strongest.
+# route.toml names tiers, ai-kit.toml names providers, and the kit takes the
+# model from here.
+#
+# How a model gets its tier: its place in its provider's own lineup (top,
+# middle, light), checked against the Artificial Analysis Intelligence Index.
+# Each row records the plan it was checked against and the date. Review the
+# table when a provider launches or retires a model, and keep the model IDs
+# as the CLI accepts them (`claude --model`, `agy models`, Codex `/model`).
+#
+# A row whose provider the kit cannot run yet (OpenAI, through Codex) is
+# kept for reference; choosing it in ai-kit.toml is refused (ADR 0015).
+
+[[models]]
+tier = 1
+provider = "anthropic"
+model = "claude-opus-5-5"
+checked = 2026-12-17
+source = "Claude Pro. Fable 5.2 is left out: on Pro it runs only on paid usage credits."
+
+[[models]]
+tier = 2
+provider = "anthropic"
+model = "claude-sonnet-5-5"
+checked = 2026-12-17
+source = "Claude Pro"
+
+[[models]]
+tier = 3
+provider = "anthropic"
+model = "claude-haiku-5-5"
+checked = 2026-12-17
+source = "Claude Pro"
+note = "Not yet seen in the /model list of Claude Code; confirm before choosing tier 3."
+
+[[models]]
+tier = 1
+provider = "google"
+model = "gemini-4-carbon"
+checked = 2026-12-17
+source = "Google AI Pro, `agy models`"
+note = "Gemini 4 Argon is in the AI Pro plan but was not in `agy models`; Carbon beats it on Google's benchmarks."
+
+[[models]]
+tier = 2
+provider = "google"
+model = "gemini-4-neon"
+checked = 2026-12-17
+source = "Google AI Pro, `agy models`"
+
+[[models]]
+tier = 3
+provider = "google"
+model = "gemini-4-hydrogen"
+checked = 2026-12-17
+source = "Google AI Pro, `agy models`"
+
+[[models]]
+tier = 1
+provider = "openai"
+model = "gpt-6.3-astra"
+checked = 2026-12-17
+source = "ChatGPT Plus, Codex models page"
+note = "On Plus, only the light and medium efforts."
+
+[[models]]
+tier = 2
+provider = "openai"
+model = "gpt-6.2-sol"
+checked = 2026-12-17
+source = "ChatGPT Plus, Codex models page"
+
+[[models]]
+tier = 3
+provider = "openai"
+model = "gpt-6.1-terra"
+checked = 2026-12-17
+source = "ChatGPT Plus, Codex models page"

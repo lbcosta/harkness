@@ -1,6 +1,6 @@
 import unittest
 
-from tests.kit.helpers import BASE_PROJECT, BASE_ROUTE, make_repo
+from tests.kit.helpers import BASE_PROJECT, BASE_ROUTE, BASE_TIERS, TEMPLATE, make_repo
 
 from kit import config
 
@@ -14,8 +14,8 @@ def reorder(names):
 
 
 class ConfigTests(unittest.TestCase):
-    def load(self, route=BASE_ROUTE, project=BASE_PROJECT):
-        return config.load(make_repo(self, route, project))
+    def load(self, route=BASE_ROUTE, project=BASE_PROJECT, tiers=BASE_TIERS):
+        return config.load(make_repo(self, route, project, tiers))
 
     def assertRejected(self, message, **files):
         with self.assertRaises(config.ConfigError) as caught:
@@ -33,10 +33,55 @@ class ConfigTests(unittest.TestCase):
                                    'max_attempts = 2\nmax_turns = 1\ntimeout_minutes = 1\nallowed_tools = ["Read", "Edit"]')
         self.assertRejected("step 'write' is missing ['effort']", route=route)
 
-    def test_blank_model_is_refused(self):
+    def test_blank_model_in_the_tier_table_is_refused(self):
         # CA9
-        route = BASE_ROUTE.replace('model = "gemini-verifier"', 'model = " "')
-        self.assertRejected("needs a non-empty 'model'", route=route)
+        tiers = BASE_TIERS.replace('model = "gemini-verifier"', 'model = " "')
+        self.assertRejected("each row needs a non-empty 'model'", tiers=tiers)
+
+    def test_tier_must_be_a_positive_integer(self):
+        # CA34
+        route = BASE_ROUTE.replace('name = "spec"\ntier = 2', 'name = "spec"\ntier = "top"')
+        self.assertRejected("step 'spec' needs tier as a positive integer", route=route)
+
+    def test_models_come_from_the_tiers_and_providers(self):
+        # CA34: each role gets the model of its provider at its tier.
+        steps = self.load()
+        self.assertEqual((steps.step("write")["agent"], steps.step("write")["model"]),
+                         ("claude", "writer-model"))
+        verify = steps.step("verify")
+        self.assertEqual((verify["agent"], verify["provider"], verify["model"]),
+                         ("agy", "google", "gemini-verifier"))
+
+    def test_fallback_goes_one_tier_up_when_it_would_be_the_writers_model(self):
+        # CA34, R3: the writer's provider verifies one tier up, never with the writer's model.
+        verify = self.load().step("verify")
+        self.assertEqual((verify["fallback_agent"], verify["fallback_model"], verify["fallback_effort"]),
+                         ("claude", "fallback-model", "low"))
+
+    def test_fallback_goes_one_tier_down_from_the_top_tier(self):
+        # CA34: a tier 1 writer leaves no tier above, so the fallback takes tier 2.
+        route = BASE_ROUTE.replace('name = "write"\ntier = 2', 'name = "write"\ntier = 1') \
+            .replace('name = "verify"\ntier = 2', 'name = "verify"\ntier = 1')
+        tiers = BASE_TIERS + '\n[[models]]\ntier = 1\nprovider = "google"\nmodel = "gemini-top"\n'
+        steps = self.load(route=route, tiers=tiers)
+        self.assertEqual(steps.step("write")["model"], "fallback-model")
+        self.assertEqual(steps.step("verify")["fallback_model"], "writer-model")
+
+    def test_two_models_at_one_tier_are_refused(self):
+        # CA34
+        tiers = BASE_TIERS + '\n[[models]]\ntier = 2\nprovider = "google"\nmodel = "gemini-other"\n'
+        self.assertRejected("google has two models at tier 2", tiers=tiers)
+
+    def test_shipped_configuration_resolves_to_the_decided_models(self):
+        # CA34: the template's files give the models Leo chose on 2026-12-17.
+        files = {name: (TEMPLATE / name).read_text(encoding="utf-8")
+                 for name in ("route.toml", "ai-kit.toml", "model-tiers.toml")}
+        steps = self.load(files["route.toml"], files["ai-kit.toml"], files["model-tiers.toml"])
+        verify = steps.step("verify")
+        self.assertEqual(
+            (steps.step("spec")["model"], steps.step("write")["model"],
+             verify["model"], verify["fallback_model"]),
+            ("claude-opus-5-5", "claude-sonnet-5-5", "gemini-4-neon", "claude-opus-5-5"))
 
     def test_write_cannot_run_before_approval(self):
         # R23: the route may not put the writer before the approval.

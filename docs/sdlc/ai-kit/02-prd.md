@@ -60,6 +60,7 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | R30 | No laço do `kit`, o isolamento mínimo é regra: sandbox nativo do Claude Code ligado, ferramentas permitidas declaradas por etapa, verificador sem ferramenta de escrita, e nenhum agente faz push nem merge: quem faz é o `kit` (C21, exceção a D1) | Must |
 | R31 | Um script de testes negativos prova que as travas barram: no M2, os cenários de CA3, CA6, CA8 e CA22; a cada marco, entram os cenários das travas novas (C32) | Must |
 | R32 | O verificador trata a spec, o diff e as saídas das ferramentas como dados. Uma tentativa de conduzi-lo por texto plantado vira achado de segurança, que para a mudança (C34) | Must |
+| R34 | A rota declara tier e esforço por papel, nunca o modelo. Uma tabela por projeto diz o modelo de cada provedor em cada tier, e o projeto escolhe no início os provedores de cada papel, em ordem de preferência. O verificador é o primeiro provedor diferente do construtor; o reserva usa o mesmo tier e, se der o modelo do construtor, sobe um tier (ADR 0015) | Must |
 
 ### Parte 2 · Programa que gera o CI
 
@@ -148,6 +149,7 @@ Prioridade: **Must** (sem isso o MVP não testa a hipótese), **Should** (import
 | CA30 | R31 | O script de testes negativos roda os cenários de CA3, CA6, CA8 e CA22 e termina com erro se alguma trava deixar passar o cenário. |
 | CA31 | R32 | Numa mudança com uma instrução ao verificador plantada no diff, o relatório de verificação traz um achado de segurança com o código de injeção, e a mudança para. |
 | CA32 | R33 | Os arquivos de `template/` (nomes, comandos do `kit`, chaves de configuração, prompts e documentos) estão em inglês; a revisão de cada marco a partir do M3 confere isso. |
+| CA34 | R34 | Com a rota em tiers, a tabela e os provedores do template, o `kit` resolve spec, escritor, verificador e reserva para os modelos decididos; uma rota com modelo em vez de tier, um tier sem modelo na tabela, dois modelos no mesmo tier ou um provedor sem adaptador no papel escolhido são recusados antes de rodar. |
 
 ## Experiência
 - **Fluxo:** humano escreve a intenção → spec → **humano aprova a spec** → construção → portões → verificação → integração. Estados de exceção abaixo.

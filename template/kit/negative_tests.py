@@ -21,8 +21,7 @@ KIT_PARENT = Path(__file__).resolve().parent.parent
 BASE_ROUTE = """
 [[steps]]
 name = "spec"
-agent = "claude"
-model = "writer-model"
+tier = 2
 effort = "low"
 max_attempts = 1
 max_turns = 1
@@ -36,8 +35,7 @@ done_when = "approved"
 
 [[steps]]
 name = "write"
-agent = "claude"
-model = "writer-model"
+tier = 2
 effort = "low"
 max_attempts = 2
 max_turns = 1
@@ -51,15 +49,11 @@ done_when = "gates pass"
 
 [[steps]]
 name = "verify"
-agent = "agy"
-model = "gemini-verifier"
+tier = 2
 effort = "low"
 timeout_minutes = 1
 max_attempts = 2
 max_rejections = 2
-fallback_agent = "claude"
-fallback_model = "fallback-model"
-fallback_effort = "low"
 fallback_max_turns = 30
 done_when = "approved"
 
@@ -81,9 +75,38 @@ stop_at_percent = 85
 [verify]
 fallback_merge_wait_hours = 24
 
+[providers]
+spec = ["anthropic"]
+write = ["anthropic"]
+verify = ["google", "anthropic"]
+
 [merge]
 base_branch = "main"
 human_review_paths = ["route.toml"]
+"""
+
+# Tier 2 of the writer's provider is the writer's model, so the fallback
+# verifier goes one tier up, to fallback-model.
+BASE_TIERS = """
+[[models]]
+tier = 1
+provider = "anthropic"
+model = "fallback-model"
+
+[[models]]
+tier = 2
+provider = "anthropic"
+model = "writer-model"
+
+[[models]]
+tier = 2
+provider = "google"
+model = "gemini-verifier"
+
+[[models]]
+tier = 2
+provider = "openai"
+model = "openai-model"
 """
 
 VERIFY_START = BASE_ROUTE.index('name = "verify"') - len("[[steps]]\n")
@@ -94,23 +117,44 @@ def _without_verify(route):
     return route[:VERIFY_START] + route[VERIFY_END:]
 
 
-# (CA, description, change to route.toml)
+def _route(change):
+    return lambda files: dict(files, route=change(files["route"]))
+
+
+def _project(change):
+    return lambda files: dict(files, project=change(files["project"]))
+
+
+def _tiers(change):
+    return lambda files: dict(files, tiers=change(files["tiers"]))
+
+
+# (CA, description, change to the files {"route", "project", "tiers"})
 SCENARIOS = [
-    ("CA3", "verifier uses the writer's model",
-     lambda r: r.replace('model = "gemini-verifier"', 'model = "writer-model"')),
-    ("CA3", "verifier run by agy uses a Claude model",
-     lambda r: r.replace('model = "gemini-verifier"', 'model = "claude-opus-5-5"')),
-    ("CA3", "fallback is the writer's model with an effort suffix",
-     lambda r: r.replace('fallback_model = "fallback-model"', 'fallback_model = "writer-model-medium"')),
-    ("CA3", "verifier from the writer's provider",
-     lambda r: r.replace('agent = "agy"', 'agent = "claude"')),
-    ("CA3", "fallback verifier uses the writer's model",
-     lambda r: r.replace('fallback_model = "fallback-model"', 'fallback_model = "writer-model"')),
-    ("CA3", "verify step removed", _without_verify),
+    ("CA3", "verifier list holds only the writer's provider",
+     _project(lambda p: p.replace('verify = ["google", "anthropic"]', 'verify = ["anthropic"]'))),
+    ("CA3", "Google row of the tier table is a Claude model",
+     _tiers(lambda t: t.replace('model = "gemini-verifier"', 'model = "claude-opus-5-5"'))),
+    ("CA3", "fallback tier holds the writer's model with an effort suffix",
+     _tiers(lambda t: t.replace('model = "fallback-model"', 'model = "writer-model-medium"'))),
+    ("CA3", "fallback tier holds the writer's model",
+     _tiers(lambda t: t.replace('model = "fallback-model"', 'model = "writer-model"'))),
+    ("CA3", "verifier from a provider the kit cannot run",
+     _project(lambda p: p.replace('verify = ["google", "anthropic"]', 'verify = ["openai", "anthropic"]'))),
+    ("CA3", "verifier without a fallback",
+     _project(lambda p: p.replace('verify = ["google", "anthropic"]', 'verify = ["google"]'))),
+    ("CA34", "writer from a provider the kit cannot run",
+     _project(lambda p: p.replace('write = ["anthropic"]', 'write = ["openai"]'))),
+    ("CA34", "tier with no model in the table",
+     _route(lambda r: r.replace('tier = 2\neffort = "low"\ntimeout_minutes = 1\nmax_attempts = 2\nmax_rejections',
+                                'tier = 3\neffort = "low"\ntimeout_minutes = 1\nmax_attempts = 2\nmax_rejections'))),
+    ("CA34", "route names a model instead of a tier",
+     _route(lambda r: r.replace('name = "write"\ntier = 2', 'name = "write"\nmodel = "writer-model"\ntier = 2'))),
+    ("CA3", "verify step removed", _route(_without_verify)),
     ("CA3", "verify step switched off by a key",
-     lambda r: r.replace('max_rejections = 2', 'max_rejections = 2\nenabled = false')),
+     _route(lambda r: r.replace('max_rejections = 2', 'max_rejections = 2\nenabled = false'))),
     ("CA3", "verify step moved before the gates",
-     lambda r: _move_verify_before_gates(r)),
+     _route(lambda r: _move_verify_before_gates(r))),
 ]
 
 
@@ -128,7 +172,7 @@ def _git(root, *args):
 _ROOTS = []
 
 
-def _repo(route, project):
+def _repo(route, project, tiers=BASE_TIERS):
     root = Path(tempfile.mkdtemp(prefix="kit-negative-"))
     _ROOTS.append(root)
     _git(root, "init", "--quiet", "--initial-branch=main")
@@ -136,6 +180,7 @@ def _repo(route, project):
     _git(root, "config", "user.email", "kit@example.invalid")
     (root / "route.toml").write_text(route, encoding="utf-8")
     (root / "ai-kit.toml").write_text(project, encoding="utf-8")
+    (root / "model-tiers.toml").write_text(tiers, encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "--quiet", "-m", "setup")
     origin = Path(tempfile.mkdtemp(prefix="kit-negative-origin-"))
@@ -379,7 +424,8 @@ def _run_scenarios():
 
     failures = 0
     for ca, description, mutate in SCENARIOS:
-        root = _repo(mutate(BASE_ROUTE), BASE_PROJECT)
+        files = mutate({"route": BASE_ROUTE, "project": BASE_PROJECT, "tiers": BASE_TIERS})
+        root = _repo(files["route"], files["project"], files["tiers"])
         result = _run_kit(root, "new", "scenario")
         if _refused(root, result):
             print(f"ok   {ca}: {description} -> {result.stderr.strip()}")
