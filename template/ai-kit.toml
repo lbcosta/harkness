@@ -2,8 +2,15 @@
 
 [gates]
 # One entry per deterministic gate (build, tests, lint, secrets), run in this
-# order before the LLM verifier (R8). Filled per project.
-commands = []
+# order before the LLM verifier (R8). Add the project's build, test and lint
+# commands before the secrets gate.
+#
+# Secrets: gitleaks (8.19 or newer) scans the commits of the change, from the
+# base branch to HEAD, and exits 1 when it finds a secret. Install it on the
+# machine that runs the kit. Change "main" if the base branch is another.
+commands = [
+  { name = "secrets", run = "gitleaks git --no-banner --redact --log-opts=main..HEAD ." },
+]
 
 [budget]
 # Ceiling per change, at list price, summed by the kit (R6).

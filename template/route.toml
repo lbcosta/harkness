@@ -11,7 +11,7 @@ name = "spec"
 agent = "claude"
 # model = "to be decided"
 # effort = "to be decided"
-# Proposal by Claude, pending review: 2 attempts, the same as max_rejections.
+# 2 attempts, decided by Leo on 2026-12-17.
 max_attempts = 2
 max_turns = 20
 timeout_minutes = 30
@@ -29,7 +29,7 @@ name = "write"
 agent = "claude"
 # model = "to be decided"
 # effort = "to be decided"
-# Proposal by Claude, pending review. Gate failures count here (R6).
+# 2 attempts per round, decided by Leo on 2026-12-17. Gate failures count here (R6).
 max_attempts = 2
 max_turns = 60
 timeout_minutes = 60
@@ -47,8 +47,8 @@ agent = "agy"
 # effort = "to be decided"
 # The AGY has no turn limit, so verification has only a time limit.
 timeout_minutes = 30
-# Proposal by Claude, pending review: unreadable or failed verifications
-# allowed per round before the change stops.
+# Unreadable or failed verifications allowed per round before the change
+# stops: 2, decided by Leo on 2026-12-17.
 max_attempts = 2
 max_rejections = 2
 fallback_agent = "claude"
