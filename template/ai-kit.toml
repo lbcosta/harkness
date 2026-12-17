@@ -1,0 +1,34 @@
+# Project settings read by the kit.
+
+[gates]
+# One entry per deterministic gate (build, tests, lint, secrets), run in this
+# order before the LLM verifier (R8). Filled per project.
+commands = []
+
+[budget]
+# Ceiling per change, at list price, summed by the kit (R6).
+max_cost_usd = 15
+
+[quota]
+# A step does not start while subscription usage is above this share of the
+# 5-hour window or of the weekly limit, when usage can be read (R6).
+stop_at_percent = 85
+
+[verify]
+# How long a change checked only by the fallback verifier waits for the
+# Gemini check before a human is asked (R3).
+fallback_merge_wait_hours = 24
+
+[merge]
+base_branch = "main"
+# A change that touches any of these paths waits for `kit approve` before the
+# merge (R29). Add the project's dependency manifests and lockfiles.
+human_review_paths = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  ".claude/**",
+  "route.toml",
+  "ai-kit.toml",
+  "kit/**",
+  ".github/workflows/**",
+]

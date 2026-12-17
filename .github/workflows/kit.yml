@@ -1,0 +1,24 @@
+name: kit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # O Ubuntu do Leo, onde o laço roda, traz o Python 3.12.
+          python-version: "3.12"
+      - name: Testes do kit
+        run: python -m unittest discover -s tests -t . -v
+      - name: Testes negativos (R31)
+        working-directory: template
+        run: python -m kit.negative_tests
