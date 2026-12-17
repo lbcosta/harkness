@@ -11,7 +11,8 @@ name = "spec"
 agent = "claude"
 # model = "to be decided"
 # effort = "to be decided"
-# max_attempts = to be decided
+# Proposal by Claude, pending review: 2 attempts, the same as max_rejections.
+max_attempts = 2
 max_turns = 20
 timeout_minutes = 30
 allowed_tools = ["Read", "Grep", "Glob", "Write(changes/*/spec.md)"]
@@ -26,7 +27,8 @@ name = "write"
 agent = "claude"
 # model = "to be decided"
 # effort = "to be decided"
-# max_attempts = to be decided
+# Proposal by Claude, pending review. Gate failures count here (R6).
+max_attempts = 2
 max_turns = 60
 timeout_minutes = 60
 allowed_tools = ["Read", "Grep", "Glob", "Edit", "Write"]

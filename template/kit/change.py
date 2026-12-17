@@ -15,11 +15,11 @@ class ChangeError(Exception):
     """The change cannot be created or advanced."""
 
 
-def git(root, *args):
+def git(root, *args, strip=True):
     result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
     if result.returncode != 0:
         raise ChangeError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout.strip()
+    return result.stdout.strip() if strip else result.stdout
 
 
 def next_number(root):
