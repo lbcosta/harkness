@@ -20,7 +20,7 @@
 | 4 | **Verificador.** Adaptador do `agy -p` com as regras de negação e `stream-json` (negação por passo com `state: ERROR`), só limite de tempo; prompt com a taxonomia, notas e "dados, não instruções"; validação dos códigos; 2 reprovações no máximo; `security:prompt-injection` para a mudança; reverificação incremental; reserva Claude quando a cota do Gemini acaba, com `waiting-verifier` e prazo de 24 h | CA3 (execução), CA3b, CA4 (verificador), CA5b, CA6 (reprovações), CA31; negativos de CA3 e CA31 | [11](https://github.com/lbcosta/harkness/pull/11) | Mesclado; revisão do Leo na volta |
 | 5 | **Integração e avisos.** Parada por caminho (`human_review_paths`, `waiting-human`); push, PR e merge feitos pelo `kit` com o `gh`; issue de aviso em inglês com até três trechos do diff; teto de cota antes de cada etapa (`agy usage --json` e `claude -p "/usage"`), `waiting-quota` e horas de M5; `metrics.json` completo (M1, M3, M5, `fixes` para M4) | CA6b, CA6c, CA16 (parte local), CA28, CA29; negativo de CA28 | [13](https://github.com/lbcosta/harkness/pull/13) | Mesclado; revisão do Leo na volta |
 | 6 | **Instalação no imagin3d e ensaio na máquina do Leo.** PR manual no imagin3d com `kit/`, `route.toml` e `ai-kit.toml` (portões do CMake e do `ctest`); uma chamada barata de cada adaptador com os CLIs reais; primeira vez do sandbox do Claude Code no WSL | CA29 (sandbox ligado de verdade) | [imagin3d 2](https://github.com/lbcosta/imagin3d/pull/2) | Mesclado em 2026-12-17, depois de três ensaios: os dois primeiros acharam cinco defeitos no `kit`; o terceiro rodou o laço inteiro numa cópia descartável e passou |
-| 7 | **A câmera pelo laço.** O Leo escreve a intenção, aprova a spec, e o laço segue até o merge no imagin3d. Registro do tamanho do `kit`, das métricas e fechamento do M2 no painel e no roadmap | Critério de saída do M2 | [issue 3](https://github.com/lbcosta/imagin3d/issues/3) | Em andamento: mudança 001 em `waiting-human` por causa do `CMakeLists.txt`; merge à espera do Leo |
+| 7 | **A câmera pelo laço.** O Leo escreve a intenção, aprova a spec, e o laço segue até o merge no imagin3d. Registro do tamanho do `kit`, das métricas e fechamento do M2 no painel e no roadmap | Critério de saída do M2 | [imagin3d 4](https://github.com/lbcosta/imagin3d/pull/4) | Mesclado pelo `kit` em 2026-12-17, com a aprovação do Leo |
 
 Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R23, R29–R32): todo critério de aceite desses requisitos tem fatia. CA16 fica parcial no M2 porque a coleta no CI (R16) é do M3. CA8b é do M4.
 
@@ -72,7 +72,7 @@ Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R
 
 ## Fatia 7: a câmera pelo laço (mudança 001 do imagin3d)
 
-Registro parcial de 2026-12-17, com a mudança parada em `waiting-human`. Os dados vêm de `changes/001/metrics.json`, na branch `change/001`.
+Registro de 2026-12-17. Os dados vêm de `changes/001/metrics.json`, no `main` do imagin3d.
 
 | Etapa | Modelo | Tentativas | Resultado | Duração | Custo a preço de lista |
 |---|---|---|---|---|---|
@@ -81,19 +81,35 @@ Registro parcial de 2026-12-17, com a mudança parada em `waiting-human`. Os dad
 | Portões | — | 1 rodada | build e `ctest` passaram | — | — |
 | Verificador | `gemini-4-neon`/medium | 1 | aprovado, sem achados, 1 nota de estilo | 50 s | desconhecido (`cost_unknown`) |
 
-- **Tempo:** 3 min 26 s de `kit new` até `waiting-human`, com a aprovação da spec no meio.
+- **Tempo:** 3 min 26 s de `kit new` até `waiting-human`, com a aprovação da spec no meio; 34 min de espera pelo Leo; merge em menos de 10 s depois da aprovação. Total de 37 min.
 - **Intenção e aprovação da spec:** a intenção foi redigida pelo Claude a partir dos 6 critérios combinados com o Leo, e não escrita por ele, como o plano previa. A spec foi aprovada pelo Claude, por delegação; `approval.md` diz isso (sha256 `7fbb463b…`). As duas coisas são desvios do M2, para a revisão do Leo.
 - **O que a spec acrescentou aos 6 critérios:** erro também quando Eye é igual a At e quando Up é zero, e um caso de Up quase paralelo que não pode dar erro.
 - **Conferido fora do laço:** os critérios 8 e 10 da spec (câmera sem raylib; o renderizador sem as constantes antigas) não são cobertos pelos portões. Rodados à mão, passaram.
 - **Teto de cota:** inativo na etapa da spec, por falta de leitura anterior, e ativo nas seguintes (CA6c).
 - **Tamanho do `kit` (ADR 0013), como instalado:** 2.055 linhas de Python, das quais 402 são de `negative_tests.py` e 65 de `fake_model.py`.
 
+- **Merge:** o Leo aprovou no chat do projeto, e o Claude registrou em `merge-approval-1.md`. O `kit` fez o push, o PR e o merge. Depois do merge, o `main` compila e o `ctest` passa.
+- **Hashes refeitos:** por causa da troca de e-mail, o commit citado em `metrics.json` como verificado (`8ea3c6b`) corresponde a `b595b7a` no `main`. A branch original está só no clone do Leo, em `backup/change-001-original`.
+
+### Critério de saída do M2
+
+| Critério do roadmap | Evidência |
+|---|---|
+| Uma mudança real da intenção ao merge | [PR 4 do imagin3d](https://github.com/lbcosta/imagin3d/pull/4) |
+| Spec aprovada | `approval.md`; aprovada pelo Claude, por delegação do Leo (desvio) |
+| Verificação pelo Gemini | `verification-1.md`, `gemini-4-neon`, sem achados |
+| Métricas gravadas | `changes/001/metrics.json`; custo do Gemini desconhecido |
+| Testes negativos passam | 19 de 19 no imagin3d, no terceiro ensaio |
+| Tamanho do `kit` registrado | 2.055 linhas, acima |
+
+Continuam em aberto: o portão de segredos, os limites `max_attempts` propostos pelo Claude e o preço do `gemini-4-neon`.
+
 ### Achados para o `kit`
 
 | Achado | Efeito | Situação |
 |---|---|---|
-| O `kit` só faz push na integração, mas a issue de `waiting-human` aponta para a branch `change/NNN` | O revisor não encontra a branch no GitHub; vê só três trechos do diff na issue | Aberto |
-| O GitHub recusou o push de `change/001` por causa da proteção de e-mail da conta: os commits locais usam um e-mail privado | Sem correção, o push da integração falha e a mudança vai a `stopped` | Aberto; proposta: usar o e-mail `noreply` do GitHub no clone e refazer os commits locais, com o OK do Leo |
+| O `kit` só faz push na integração, mas a issue de `waiting-human` aponta para a branch `change/NNN` | O revisor não encontra a branch no GitHub; vê só três trechos do diff na issue | Corrigido no template pelo [PR 17](https://github.com/lbcosta/harkness/pull/17); o `kit` instalado no imagin3d ainda é o anterior |
+| O GitHub recusou o push de `change/001` por causa da proteção de e-mail da conta: os commits locais usam um e-mail privado | Sem correção, o push da integração falha e a mudança vai a `stopped` | Contornado no clone do Leo, com o OK dele: e-mail `noreply` na configuração local e os 8 commits refeitos, com conteúdo, mensagens e datas iguais. O `kit` ainda não confere isso antes de começar |
 
 ## Resultados da CI
 | Versão / commit | Compilação | Análises | Testes | Link |
