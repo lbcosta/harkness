@@ -123,8 +123,18 @@ class VerifyStepTests(unittest.TestCase):
         self.assertIn("wrote files", metrics(root)["calls"][2]["reason"])
 
     def test_denied_step_in_stream_is_found(self):
-        result = agents.parse_agy_stream(agy_answer(denied=True)["stdout"])
-        self.assertEqual(len(result[1]), 1)
+        final, denied = agents.parse_agy_stream(agy_answer(denied=True)["stdout"])
+        self.assertEqual(len(denied), 1)
+        self.assertEqual(final["status"], "SUCCESS")
+
+    def test_denied_step_fails_the_gemini_call_and_the_fallback_verifies(self):
+        root, runner, script = self.build([
+            ("claude", claude_answer(files=CODE)),
+            ("agy", agy_answer(denied=True)),
+            ("claude", claude_answer(text=report_text()))])
+        self.assertEqual(runner.advance("1"), "waiting-verifier")
+        gemini = [c for c in metrics(root)["calls"] if c["agent"] == "agy"][0]
+        self.assertIn("denied", gemini["reason"])
 
     def test_fallback_approval_waits_for_gemini(self):
         # CA3: Gemini unavailable, another Claude model verifies; CA3b: no merge yet.
