@@ -28,13 +28,13 @@ Conferência nos dois sentidos, contra a linha do M2 no roadmap (R1–R8, R19, R
 
 | Questão | Bloqueia | Situação |
 |---|---|---|
-| Portão de segredos (R8) no imagin3d: que ferramenta usar | Fatia 6 | A decidir com o Leo; sugestão: gitleaks |
+| Portão de segredos (R8) no imagin3d: que ferramenta usar | — | **Decidido pelo Leo em 2026-12-17: gitleaks**, nos commits da mudança (`gitleaks git --log-opts=main..HEAD`). Entra no `ai-kit.toml` do template; no imagin3d, junto com a atualização do `kit/` depois do merge da câmera |
 | Modelo e esforço de cada etapa (spec, escritor, verificador, reserva) | Fatia 6 | Vêm da thread "Escolher modelo e esforço por etapa do kit": spec `claude-opus-5-5`/medium, escritor `claude-sonnet-5-5`/medium, verificador `agy` `gemini-4-neon`/medium, reserva `claude-opus-5-5`/medium. Entram no `route.toml` do imagin3d na fatia 6 |
-| Limite de tentativas da spec e do escritor (`max_attempts`): nenhum documento tem esse valor | Fatia 6 | **Proposta do Claude: 2**, igual ao limite de reprovações; no `route.toml` do template, marcada como proposta, esperando a revisão do Leo |
+| Limite de tentativas da spec e do escritor (`max_attempts`): nenhum documento tem esse valor | Fatia 6 | **Decidido pelo Leo em 2026-12-17: 2** (proposta do Claude), igual ao limite de reprovações |
 | Flag `--effort` e chave do sandbox (`sandbox.enabled` no `--settings`) do `claude -p` | — | **Resolvido no ensaio (Claude Code 2.1.347):** as duas são aceitas. Com o Bash liberado num teste à parte, o comando escreveu na pasta de trabalho e o sandbox bloqueou a rede. A escrita fora da pasta foi barrada antes, pela permissão, então o sandbox não foi testado nesse ponto |
 | Como o `claude -p` informa que a cota acabou no meio de uma chamada (os spikes não viram) | Fatia 6 | Até lá, tratado como falha da etapa |
 | Preço de lista do `gemini-4-neon`, para somar o teto e M1 (o AGY não informa dólar) | Fatia 6 | Não achado em 2026-12-17 (a busca só trouxe o Gemini 4 Argon, por fontes secundárias). O `ai-kit.toml` aceita `[prices."<modelo>"]`; sem preço, a chamada fica marcada `cost_unknown` e fora do teto e de M1, como lacuna |
-| Limite de tentativas do verificador por rodada (`max_attempts` da etapa `verify`): relatório ilegível, fora da taxonomia ou chamada que falha | Fatia 6 | **Proposta do Claude: 2**, marcada no template, esperando a revisão do Leo |
+| Limite de tentativas do verificador por rodada (`max_attempts` da etapa `verify`): relatório ilegível, fora da taxonomia ou chamada que falha | Fatia 6 | **Decidido pelo Leo em 2026-12-17: 2** (proposta do Claude) |
 | Formato de `agy usage --json` e do `stream-json` do AGY | — | **Resolvido no ensaio (AGY 1.5.32):** resultado em `{"event":"result","result":{...}}`, passos em `{"event":"step_update","step_update":{...}}`, cota em `command.data.groups[].buckets[]` com `id` e `window` (`5h`). O `kit` lê só o `id` e a `window` do bucket |
 | Quais arquivos do imagin3d contam como manifesto de dependência em `human_review_paths` (`CMakeLists.txt`?) | Fatia 6 | A decidir com o Leo |
 
@@ -108,8 +108,8 @@ Continuam em aberto: o portão de segredos, os limites `max_attempts` propostos 
 
 | Achado | Efeito | Situação |
 |---|---|---|
-| O `kit` só faz push na integração, mas a issue de `waiting-human` aponta para a branch `change/NNN` | O revisor não encontra a branch no GitHub; vê só três trechos do diff na issue | Corrigido no template pelo [PR 17](https://github.com/lbcosta/harkness/pull/17); o `kit` instalado no imagin3d ainda é o anterior |
-| O GitHub recusou o push de `change/001` por causa da proteção de e-mail da conta: os commits locais usam um e-mail privado | Sem correção, o push da integração falha e a mudança vai a `stopped` | Contornado no clone do Leo, com o OK dele: e-mail `noreply` na configuração local e os 8 commits refeitos, com conteúdo, mensagens e datas iguais. O `kit` ainda não confere isso antes de começar |
+| O `kit` só faz push na integração, mas a issue de `waiting-human` aponta para a branch `change/NNN` | O revisor não encontra a branch no GitHub; vê só três trechos do diff na issue | Corrigido no template pelo [PR 17](https://github.com/lbcosta/harkness/pull/17): push desde o `kit new` e antes de cada issue de aviso. No imagin3d, entra na atualização do `kit/` depois da câmera |
+| O GitHub recusou o push de `change/001` por causa da proteção de e-mail da conta: os commits locais usam um e-mail privado | Sem correção, o push da integração falha e a mudança vai a `stopped` | Contornado no clone do Leo, com o OK dele: e-mail `noreply` na configuração local e os 8 commits refeitos, com conteúdo, mensagens e datas iguais. Desde o [PR 17](https://github.com/lbcosta/harkness/pull/17), o `kit new` faz push na hora, então a recusa aparece antes de qualquer chamada de modelo, com a instrução do e-mail `noreply` |
 
 ## Resultados da CI
 | Versão / commit | Compilação | Análises | Testes | Link |
