@@ -66,5 +66,5 @@
 Na hora dos spikes, faltavam `bwrap`, `socat` e um `agy` do Linux. Conferido depois, no mesmo dia:
 
 - **Sandbox do Claude Code no WSL:** `bwrap` 0.9.0 e `socat` 1.8.0.0 instalados. O `bwrap` abriu um sandbox sem rede com sucesso. O sandbox do próprio Claude Code ainda não foi exercitado.
-- **AGY no WSL:** há um `agy` 1.5.30 com login, e `agy usage` funcionou a partir de uma pasta do Linux. Ele vem do snap `antigravity-cli`, um pacote da comunidade, não do Google, com confinamento estrito. O instalador oficial põe o binário em `~/.local/bin/agy`. **Pendente:** decidir se troca pelo oficial e repetir ali o teste de só leitura.
+- **AGY no WSL:** resolvido. O Leo trocou um snap da comunidade pelo instalador oficial do Google: `agy` 1.5.32 em `~/.local/bin/agy`, com login. O teste de só leitura foi repetido ali, sem terminal e numa pasta do Linux: achou o erro plantado, e as regras negaram a escrita e o comando (stderr vazio, saída 0, como na armadilha 1). Com isso, a armadilha 2 não afeta o `kit` nesta máquina.
 - O Python do Ubuntu é o 3.12.3, que já traz `tomllib`.

@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 4. Implementação — spikes do M1 rodados, aguardando a revisão do Leo
+**Fase atual:** 4. Implementação — M1 fechado, aguardando a escolha do produto do marco M2
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** o Leo revisa o [resultado dos spikes](anexos/spikes-m1.md) e decide as consequências propostas; depois, escolhe o produto real do M2 antes de ele começar.
+**Próximo passo:** o Leo escolhe o produto real do M2 e decide as consequências ainda propostas no [resultado dos spikes](anexos/spikes-m1.md).
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -30,10 +30,11 @@
 | 2026-12-17 | 3 | Gate da fase 3 (retorno): design técnico com C19–C47 e taxonomia aprovados | Leo |
 | 2026-12-17 | 3 | ADRs 0009–0014 e roadmap revisado aceitos; merge do PR 3 | Leo |
 | 2026-12-17 | 4 | Verificador sem limite de turnos, só com o de 30 minutos: o AGY não oferece limite de turnos (spike S1) | Leo |
+| 2026-12-17 | 4 | Merge do PR 4 com o resultado dos spikes: M1 fechado | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
-- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Em aberto: o `agy` do WSL vem de um snap da comunidade, não do Google.
+- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Ambiente do M2 conferido: `bwrap`, `socat` e AGY oficial no WSL; o sandbox do próprio Claude Code ainda não foi exercitado.
 - Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos
