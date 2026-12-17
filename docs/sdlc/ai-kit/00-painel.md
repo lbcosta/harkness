@@ -32,6 +32,7 @@
 | 2026-12-17 | 4 | Verificador sem limite de turnos, só com o de 30 minutos: o AGY não oferece limite de turnos (spike S1) | Leo |
 | 2026-12-17 | 4 | Merge do PR 4 com o resultado dos spikes: M1 fechado | Leo |
 | 2026-12-17 | 4 | Plano do M2 em 7 fatias aprovado (merge do PR 7) | Leo |
+| 2026-12-17 | 3 | C49: o teto de cota de 85% vale só para a janela de 5 horas, revisando o C47 | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
