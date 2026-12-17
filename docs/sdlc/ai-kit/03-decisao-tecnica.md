@@ -4,7 +4,7 @@
 **Gatilhos de RFC presentes:** mais de um sistema envolvido (Harkness, repositório `ai-kit`, projeto do usuário, Claude Code, AGY, GitHub Actions); decisão difícil de reverter (formato dos artefatos e das métricas, que os projetos herdam); mais de uma alternativa viável; incerteza técnica capaz de invalidar o plano (modo headless do AGY).
 
 > Passo 5 da Fase 0. **Aprovada pelo Leo em 2026-12-16 (gate da fase 3).** Parte do [PRD revisado](02-prd.md) e das decisões da [reconciliação](../../fase-0/04-reconciliacao.md).
-> Revisada no retorno à fase 3 com as decisões do passo 6 (C19–C39): nomes em inglês (C38), motivo da alternativa C (C22), isolamento e quem faz push e merge (C21), parada por caminho (C19), espera pelo Gemini (C20), limites e teto (C27, C28), taxonomia (C31), aviso por issue (C33), injeção (C34), testes negativos (C32), gatilhos (C36), escada (C30), roteiro dos spikes (C26), o que o template não copia (C37), portão de diff (C39). **Proposta, aguardando a revisão do Leo.**
+> Revisada no retorno à fase 3 com as decisões do passo 6 (C19–C39): nomes em inglês (C38), motivo da alternativa C (C22), isolamento e quem faz push e merge (C21), parada por caminho (C19), espera pelo Gemini (C20), limites e teto (C27, C28), taxonomia (C31), aviso por issue (C33), injeção (C34), testes negativos (C32), gatilhos (C36), escada (C30), roteiro dos spikes (C26), o que o template não copia (C37), portão de diff (C39). Retirado o teto de 800 linhas do `kit` (Leo, 2026-12-17). **Proposta, aguardando a revisão do Leo.**
 
 ## Contexto
 
@@ -39,14 +39,14 @@ A escolha central é **quem conduz o laço de entrega**.
 | R19, métricas | Uso dos subagentes não sai fácil de dentro da sessão; no rpf a medição dependeu da transcrição local | Cada chamada headless devolve o uso; o programa grava em `changes/NNN/metrics.json` |
 | R30, isolamento | O agente orquestrador precisa de push e merge | Nenhum agente precisa de push nem merge |
 | Custo | A sessão orquestradora consome tokens em toda etapa (no rpf, subagentes foram 75,5% do gasto, e a orquestração o resto) | A orquestração não gasta modelo |
-| Complexidade | Baixa: uma skill | Média: um programa pequeno, com teto de tamanho |
+| Complexidade | Baixa: uma skill | Média: um programa pequeno |
 | Risco | Baixo de construção; alto de o laço não ser seguido à risca | **Repetir o ai-kit legado**, cujo orquestrador Python determinístico nunca rodou de verdade (coordinator: 114 execuções, todas puladas) |
 | Evidência a favor | O rpf entregou com esse modelo e mediu custo caindo | Nenhuma dos quatro repositórios; só a lógica dos requisitos |
 | Manutenção | Skill em prosa; deriva sem aviso (deriva de ADRs nos quatro repos) | Código testado, mas é mais uma coisa para manter |
 
 ## Abordagem proposta
 
-**Alternativa B, com três travas contra o erro do ai-kit legado:** (1) teto de 800 linhas para o programa, checado no CI do Harkness; (2) o primeiro marco do roadmap é uma única mudança real passando pelo laço, antes de qualquer outra funcionalidade (ADR 0005); (3) nada entra no programa sem um critério de aceite do PRD que o exija.
+**Alternativa B, com duas travas contra o erro do ai-kit legado:** (1) o primeiro marco do roadmap é uma única mudança real passando pelo laço, antes de qualquer outra funcionalidade (ADR 0005); (2) nada entra no programa sem um critério de aceite do PRD que o exija. O tamanho do `kit` é medido e registrado no fim de cada marco, sem teto no CI. A versão anterior tinha uma terceira trava, um teto de 800 linhas, número proposto pelo Claude sem medição; o Leo a retirou em 2026-12-17. O único teto de linhas do ai-kit é o da instrução fixa (R26).
 
 A diferença em relação ao legado: lá, o orquestrador foi construído inteiro (fases de autonomia, circuit breakers, vários workflows) antes da primeira mudança de produto. Aqui o primeiro marco só existe se uma mudança real passar.
 
@@ -154,7 +154,7 @@ O prompt do verificador declara que spec, diff, saídas de ferramentas e mensage
 
 ### Testes negativos (C32, R31)
 
-`kit/negative_tests.py` roda o `kit` com modelos de mentira (um executável que devolve respostas gravadas), sem gastar cota, e prova que: o verificador igual ao escritor ou desligado é rejeitado (CA3); o limite de tentativas, turnos, tempo ou custo para a mudança (CA6); um teste quebrado barra antes do verificador (CA8); sem `approval.md` não há construção (CA22). Roda no CI do Harkness e no CI gerado. A cada marco, entram os cenários das travas novas (CA28, CA31 no M2, se couberem no teto de linhas).
+`kit/negative_tests.py` roda o `kit` com modelos de mentira (um executável que devolve respostas gravadas), sem gastar cota, e prova que: o verificador igual ao escritor ou desligado é rejeitado (CA3); o limite de tentativas, turnos, tempo ou custo para a mudança (CA6); um teste quebrado barra antes do verificador (CA8); sem `approval.md` não há construção (CA22). Roda no CI do Harkness e no CI gerado. A cada marco, entram os cenários das travas novas (CA28 e CA31 no M2).
 
 ### Gatilhos dos recursos desligados (C36, R25) e escada do postmortem (C30, R21)
 
@@ -189,7 +189,7 @@ O prompt do verificador declara que spec, diff, saídas de ferramentas e mensage
 - `template/` com os arquivos acima, com nomes não descobríveis (R28) e em inglês (R33).
 - `template/PUBLICAR.toml`: mapa de renomeação de `template/` para o `ai-kit` (arquivo do Harkness, por isso em português).
 - Workflow de publicação: a cada merge em `main` que toque `template/`, aplica o mapa e publica no repositório `ai-kit` (precisa de um token com escrita no `ai-kit`, guardado como segredo do Harkness).
-- Workflow de checagem: nomes descobríveis fora da raiz (lista em ADR 0001), teto de linhas do `kit`, consistência de ADRs (ADR 0008) e os testes negativos (R31).
+- Workflow de checagem: nomes descobríveis fora da raiz (lista em ADR 0001), consistência de ADRs (ADR 0008) e os testes negativos (R31).
 
 ### Tratamento de falhas
 
@@ -225,8 +225,8 @@ Roteiro comum aos dois (C26): rodar sem `--bare`; memória automática do Claude
 ## Decisão
 
 - **Abordagem escolhida:** alternativa B, programa `kit` em Python com biblioteca padrão, com as três travas.
-- **Justificativa:** é a única que cumpre R1, R6, R7, R19 e R30 por construção, sem gastar modelo para orquestrar. O risco de repetir o legado fica contido pelo teto de tamanho e pelo primeiro marco.
-- **Riscos aceitos:** o AGY pode não rodar sem terminal ou não aceitar restrição a leitura (S1); a evidência a favor de B é de lógica, não de uso; os tokens do Gemini podem não ser reportados, o que deixaria M1 parcial para a etapa de verificação; as funções novas (parada por caminho, espera pelo Gemini, aviso, taxonomia, testes negativos) disputam o teto de 800 linhas.
+- **Justificativa:** é a única que cumpre R1, R6, R7, R19 e R30 por construção, sem gastar modelo para orquestrar. O risco de repetir o legado fica contido pelo primeiro marco e pela exigência de critério de aceite para tudo que entra no programa.
+- **Riscos aceitos:** o AGY pode não rodar sem terminal ou não aceitar restrição a leitura (S1); a evidência a favor de B é de lógica, não de uso; os tokens do Gemini podem não ser reportados, o que deixaria M1 parcial para a etapa de verificação; sem teto de tamanho, o crescimento do `kit` só aparece na medição do fim de cada marco.
 - **Questões pendentes:** produto real do marco 2 (ver [roadmap](../../roadmap.md)); lista de códigos da taxonomia (proposta acima); valor do portão de diff (M4).
 - **Revisores e comentários:** —
 - **Data e quem aprovou:** 2026-12-16, Leo (cartão de decisão no projeto Harkness). Revisão com C19–C39: aguardando o Leo.

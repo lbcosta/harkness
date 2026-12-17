@@ -24,6 +24,7 @@
 | 2026-12-16 | 3 | Gate da fase 3: programa `kit` conduz o laço (alternativa B do design técnico) | Leo |
 | 2026-12-16 | 2 | PRD revisado com as decisões da [reconciliação](../../fase-0/04-reconciliacao.md) (C1–C18) | Leo |
 | 2026-12-17 | 2 | Gate da fase 2 (retorno): PRD com R29–R33 e plano de medição com M5 aprovados (C19–C39) | Leo |
+| 2026-12-17 | 3 | Sem teto de linhas para o `kit` (o de 800 linhas foi proposta do Claude, sem medição); o único teto de linhas é o da instrução fixa (R26). Pede ADR nova, porque a ADR 0005 cita o teto | Leo |
 | 2026-12-17 | 2 | Valores iniciais: teto de US$ 15 por mudança; 24 h de espera pela conferência do Gemini; issue de aviso em inglês | Leo |
 
 ## Pendências e riscos aceitos
