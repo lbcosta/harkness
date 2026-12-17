@@ -29,3 +29,45 @@ def make_repo(test, route=BASE_ROUTE, project=BASE_PROJECT):
     git(root, "add", ".")
     git(root, "commit", "--quiet", "-m", "setup")
     return root
+
+
+SPEC_TEXT = "# Spec\n\n## Goal\nx\n\n## Acceptance criteria\n1. x\n\n## Code seams\n- src/a.py\n\n## Out of scope\n- y\n"
+
+
+def claude_answer(cost=0.1, files=None, terminal="completed", denials=None, exit_code=0,
+                  subtype="success", is_error=False, text="done"):
+    return {
+        "files": files or {},
+        "exit": exit_code,
+        "stdout": {
+            "type": "result", "subtype": subtype, "is_error": is_error,
+            "terminal_reason": terminal, "total_cost_usd": cost, "result": text,
+            "usage": {"input_tokens": 10, "output_tokens": 5,
+                      "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0},
+            "permission_denials": denials or [],
+        },
+    }
+
+
+def fake_env(test, root, script):
+    """Points the kit at the fake model with the given answers."""
+    import json
+    import os
+    folder = tempfile.TemporaryDirectory(prefix="kit-fake-")
+    test.addCleanup(folder.cleanup)
+    path = Path(folder.name) / "script.json"
+    path.write_text(json.dumps(script), encoding="utf-8")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(TEMPLATE)
+    env["KIT_FAKE_SCRIPT"] = str(path)
+    env["KIT_CLAUDE_CMD"] = f"{sys.executable} -m kit.fake_model claude"
+    env["KIT_AGY_CMD"] = f"{sys.executable} -m kit.fake_model agy"
+    return env, path
+
+
+def fake_calls(script_path):
+    import json
+    log = script_path.with_name(script_path.name + ".calls.jsonl")
+    if not log.exists():
+        return []
+    return [json.loads(line) for line in log.read_text().splitlines()]

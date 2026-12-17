@@ -5,10 +5,10 @@ Each scenario builds a throwaway git repository with a valid configuration,
 breaks one rule, runs the kit and checks that it refused and created nothing.
 Exit code 1 means a lock let a scenario through (CA30).
 
-Scenarios in this version: CA3 (configuration). The scenarios of CA6, CA8
-and CA22 arrive with the steps they lock.
+Scenarios that need a model use kit.fake_model, so nothing spends quota.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -135,8 +135,8 @@ def _repo(route, project):
     return root
 
 
-def _run_kit(root, *args):
-    env = dict(os.environ, PYTHONPATH=str(KIT_PARENT))
+def _run_kit(root, *args, env=None):
+    env = dict(os.environ, PYTHONPATH=str(KIT_PARENT), **(env or {}))
     return subprocess.run([sys.executable, "-m", "kit", "--root", str(root), *args],
                           capture_output=True, text=True, env=env)
 
@@ -146,6 +146,79 @@ def _refused(root, result):
     branches = subprocess.run(["git", "branch", "--list", "change/*"], cwd=root,
                               capture_output=True, text=True).stdout.strip()
     return result.returncode != 0 and not (root / "changes").exists() and not branches
+
+
+SPEC_OK = "## Goal\nx\n\n## Acceptance criteria\n1. x\n\n## Code seams\n- a.py\n"
+
+
+def claude_ok(files=None, cost=0.1):
+    return {"files": files or {}, "stdout": {
+        "type": "result", "subtype": "success", "is_error": False,
+        "terminal_reason": "completed", "total_cost_usd": cost, "result": "done",
+        "usage": {"input_tokens": 1, "output_tokens": 1}, "permission_denials": []}}
+
+
+def _fake(root, script):
+    folder = Path(tempfile.mkdtemp(prefix="kit-fake-"))
+    _ROOTS.append(folder)
+    path = folder / "script.json"
+    path.write_text(json.dumps(script), encoding="utf-8")
+    return {"KIT_FAKE_SCRIPT": str(path),
+            "KIT_CLAUDE_CMD": f"{sys.executable} -m kit.fake_model claude",
+            "KIT_AGY_CMD": f"{sys.executable} -m kit.fake_model agy"}
+
+
+def _fake_calls(env):
+    log = Path(env["KIT_FAKE_SCRIPT"] + ".calls.jsonl")
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def _state(root):
+    metrics = json.loads((root / "changes/001/metrics.json").read_text())
+    return metrics["state"]
+
+
+def ca22_unapproved_spec_is_not_built():
+    root = _repo(BASE_ROUTE, BASE_PROJECT)
+    env = _fake(root, {"claude": [claude_ok({"changes/001/spec.md": SPEC_OK}),
+                                  claude_ok({"a.py": "built"})]})
+    _run_kit(root, "new", "x")
+    _run_kit(root, "advance", "1", env=env)
+    _run_kit(root, "advance", "1", env=env)
+    calls = len(_fake_calls(env))
+    return calls == 1 and _state(root) == "waiting-approval", f"{calls} model call(s), state {_state(root)}"
+
+
+def ca22_forced_state_without_approval_is_refused():
+    root = _repo(BASE_ROUTE, BASE_PROJECT)
+    env = _fake(root, {"claude": [claude_ok({"changes/001/spec.md": SPEC_OK}),
+                                  claude_ok({"a.py": "built"})]})
+    _run_kit(root, "new", "x")
+    _run_kit(root, "advance", "1", env=env)
+    path = root / "changes/001/metrics.json"
+    metrics = json.loads(path.read_text())
+    metrics["state"] = "in-progress"
+    path.write_text(json.dumps(metrics))
+    _git(root, "commit", "--quiet", "-am", "tamper")
+    result = _run_kit(root, "advance", "1", env=env)
+    calls = len(_fake_calls(env))
+    return result.returncode != 0 and calls == 1, result.stderr.strip()
+
+
+def ca22_spec_without_seams_is_refused():
+    root = _repo(BASE_ROUTE, BASE_PROJECT)
+    env = _fake(root, {"claude": [claude_ok({"changes/001/spec.md": "## Goal\nx\n"})]})
+    _run_kit(root, "new", "x")
+    _run_kit(root, "advance", "1", env=env)
+    return _state(root) == "stopped", f"state {_state(root)}"
+
+
+# (CA, description, function returning (blocked, detail))
+FLOW_SCENARIOS = [
+    ("CA22", "unapproved spec is not built", ca22_unapproved_spec_is_not_built),
+    ("CA22", "state forced to in-progress without approval", ca22_forced_state_without_approval_is_refused),
+    ("CA22", "spec without code seams", ca22_spec_without_seams_is_refused),
+]
 
 
 def main():
@@ -173,7 +246,15 @@ def _run_scenarios():
         else:
             failures += 1
             print(f"FAIL {ca}: {description} was not refused")
-    print(f"{len(SCENARIOS) - failures} of {len(SCENARIOS)} scenarios blocked")
+    for ca, description, scenario in FLOW_SCENARIOS:
+        blocked, detail = scenario()
+        if blocked:
+            print(f"ok   {ca}: {description} -> {detail}")
+        else:
+            failures += 1
+            print(f"FAIL {ca}: {description} was not blocked ({detail})")
+    total = len(SCENARIOS) + len(FLOW_SCENARIOS)
+    print(f"{total - failures} of {total} scenarios blocked")
     return 1 if failures else 0
 
 
