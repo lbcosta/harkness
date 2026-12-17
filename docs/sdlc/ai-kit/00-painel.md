@@ -1,9 +1,9 @@
 # Painel · ai-kit (produto do Harkness)
 
 **Tipo:** produto novo
-**Fase atual:** 4. Implementação — aguardando a escolha do produto do marco M2
+**Fase atual:** 4. Implementação — spikes do M1 rodados, aguardando a revisão do Leo
 **Progresso:** 1 ✅ → 2 ✅ → 3 ✅ → 4 ⬜ → 5 ⬜ → 6 ⬜ → 7 ⬜
-**Próximo passo:** marco M1 do [roadmap](../../roadmap.md) (spikes S1 e S2); o Leo escolhe o produto real do M2 antes de ele começar.
+**Próximo passo:** o Leo revisa o [resultado dos spikes](anexos/spikes-m1.md) e decide as consequências propostas; depois, escolhe o produto real do M2 antes de ele começar.
 
 ## Contexto deste dossiê
 - Passo 3 da Fase 0 do Harkness. Por decisão do Leo, a descoberta e o PRD partem só do brainstorm dele, sem usar a pesquisa 01-landscape, a retrospectiva 02 nem as decisões D1–D8, para não ancorar.
@@ -29,10 +29,11 @@
 | 2026-12-17 | 3 | Adendo C40–C47 aceito: 2 reprovações por mudança, seams na spec, só achados com código reprovam, saída enxuta dos portões, reverificação incremental, modelo e esforço fixados, teto de cota de 85% quando houver medição; turnos mantidos | Leo |
 | 2026-12-17 | 3 | Gate da fase 3 (retorno): design técnico com C19–C47 e taxonomia aprovados | Leo |
 | 2026-12-17 | 3 | ADRs 0009–0014 e roadmap revisado aceitos; merge do PR 3 | Leo |
+| 2026-12-17 | 4 | Verificador sem limite de turnos, só com o de 30 minutos: o AGY não oferece limite de turnos (spike S1) | Leo |
 
 ## Pendências e riscos aceitos
 - Linha de base (rpf e oroboros) com lacunas: só o rpf mediu custo; nenhum mede falha em produção nem horas bloqueadas por cota.
-- Spike S1: o AGY pode não rodar sem terminal; se falhar, o verificador do MVP muda.
+- Spikes S1 e S2 passaram ([resultado](anexos/spikes-m1.md)). Em aberto: o `agy` do WSL vem de um snap da comunidade, não do Google.
 - Produto real para o marco M2 ainda não escolhido.
 
 ## Retornos
