@@ -19,3 +19,4 @@ Decisões de arquitetura do projeto de desenvolvimento do kit e do produto ai-ki
 | [0013](0013-sem-teto-de-linhas-para-o-kit.md) | Sem teto de linhas para o kit | aceito |
 | [0014](0014-verificador-bloqueia-por-achado-objetivo.md) | O verificador só bloqueia por achado objetivo, no máximo duas vezes | aceito |
 | [0015](0015-tiers-de-modelo-por-papel.md) | Tier por papel, não modelo; tabela de tiers por provedor | aceito |
+| [0016](0016-ensaio-de-estresse-no-gopher-3d.md) | Ensaio de estresse do kit no gopher-3d, antes do M3 | aceito |
