@@ -187,16 +187,18 @@ class Runner:
         while len(change.calls("spec")) < step["max_attempts"]:
             if self._over_budget(change):
                 return self._stop_for_budget(change)
-            if self._quota_blocked(change, "anthropic"):
+            if self._quota_blocked(change, step["provider"]):
                 return
             attempt = len(change.calls("spec")) + 1
             prompt = render("spec", change_id=change.id,
                             intent_path=change.relative("intent.md"),
                             spec_path=change.relative(SPEC_FILE))
-            result = agents.call_claude(
-                self.root, prompt, step["model"], step["effort"], step["max_turns"],
-                step["allowed_tools"], step["timeout_minutes"], env=self.env)
-            quota.remember_claude(self.root, result.rate_limit)
+            head_before = git(self.root, "rev-parse", "HEAD")
+            result = self._call_step_agent(step, prompt, sandbox="workspace-write")
+            if self._revert_direct_commits(head_before):
+                result.ok, result.reason = False, "the spec agent committed directly"
+                change.record_call("spec", attempt, result, self.clock())
+                return self._stop(change, result.reason)
             if result.ok:
                 problem = self._spec_problem(spec_path)
                 if problem:
@@ -237,7 +239,7 @@ class Runner:
             return self._stop(change, f"the writer used all {step['max_attempts']} attempts; last feedback: {last}")
         if self._over_budget(change):
             return self._stop_for_budget(change)
-        if self._quota_blocked(change, "anthropic"):
+        if self._quota_blocked(change, step["provider"]):
             return
 
         feedback = change.metrics.get("feedback")
@@ -248,10 +250,10 @@ class Runner:
             change_folder=change.relative("") + "/",
             gate_names=", ".join(g["name"] for g in self.config.project["gates"]["commands"]),
             feedback=(f"- why the last round failed: `{feedback}`\n" if feedback else ""))
-        result = agents.call_claude(
-            self.root, prompt, step["model"], step["effort"], step["max_turns"],
-            step["allowed_tools"], step["timeout_minutes"], env=self.env)
-        quota.remember_claude(self.root, result.rate_limit)
+        head_before = git(self.root, "rev-parse", "HEAD")
+        result = self._call_step_agent(step, prompt, sandbox="workspace-write")
+        if self._revert_direct_commits(head_before):
+            result.ok, result.reason = False, "the writer committed directly"
 
         changed = self._changed_files(exclude=[change.relative("metrics.json")])
         records = [p for p in changed if p.startswith(change.relative("") + "/")]
@@ -301,22 +303,22 @@ class Runner:
                                       f"{change.metrics.get('verify_problem', '')}")
         if self._over_budget(change):
             return self._stop_for_budget(change)
-        if self._quota_blocked(change, "anthropic"):
-            # The fallback may be needed; with Claude above the ceiling, wait.
+        if self._quota_blocked(change, step["fallback_provider"]):
+            # The fallback may be needed; with its provider above the ceiling, wait.
             return
         prompt = self._verify_prompt(change)
-        if self._quota_blocked(change, "google", check_only=True):
-            # Gemini above the ceiling counts as unavailable: the fallback
-            # verifies and the merge waits for Gemini (R3, C20).
-            result = agents.CallResult(agent="agy", provider="google", model=step["model"],
-                                       effort=step["effort"], ok=False,
-                                       reason="Gemini 5-hour usage above the quota ceiling")
+        if self._quota_blocked(change, step["provider"], check_only=True):
+            # Primary verifier above the ceiling counts as unavailable: the fallback
+            # verifies and the merge waits for the primary check (R3, C20).
+            result = agents.CallResult(agent=step["agent"], provider=step["provider"],
+                                       model=step["model"], effort=step["effort"], ok=False,
+                                       reason=f"{step['provider']} 5-hour usage above the quota ceiling")
         else:
-            result = self._call_gemini(change, step, prompt)
-        verifier = "gemini"
+            result = self._call_primary_verifier(change, step, prompt)
+        verifier = "gemini" if step["provider"] == "google" else step["provider"]
         if not result.ok:
-            # Gemini quota gone or AGY failed: the fallback verifies (R3), and
-            # the merge will wait for Gemini (C20).
+            # Primary quota gone or verifier failed: the fallback verifies (R3), and
+            # the merge will wait for the primary provider (C20).
             result = self._call_fallback(change, step, prompt)
             verifier = "fallback"
         self._conclude_verification(change, step, result, verifier)
@@ -325,15 +327,16 @@ class Runner:
         step = self.config.step("verify")
         if self._over_budget(change):
             return self._stop_for_budget(change)
-        if self._quota_blocked(change, "google", check_only=True):
-            result = agents.CallResult(agent="agy", provider="google", model=step["model"],
-                                       effort=step["effort"], ok=False,
-                                       reason="Gemini 5-hour usage above the quota ceiling")
+        if self._quota_blocked(change, step["provider"], check_only=True):
+            result = agents.CallResult(agent=step["agent"], provider=step["provider"],
+                                       model=step["model"], effort=step["effort"], ok=False,
+                                       reason=f"{step['provider']} 5-hour usage above the quota ceiling")
         else:
-            result = self._call_gemini(change, step, self._verify_prompt(change))
+            result = self._call_primary_verifier(change, step, self._verify_prompt(change))
         if result.ok:
             change.set_state("in-progress", self.clock())
-            return self._conclude_verification(change, step, result, "gemini")
+            verifier = "gemini" if step["provider"] == "google" else step["provider"]
+            return self._conclude_verification(change, step, result, verifier)
         waited = self.clock() - datetime.fromisoformat(change.metrics["waiting_verifier_since"])
         hours = self.config.project["verify"]["fallback_merge_wait_hours"]
         if waited.total_seconds() >= hours * 3600 and not change.metrics.get("verifier_wait_expired"):
@@ -372,27 +375,53 @@ class Runner:
             diff_path=change.relative(f"verify/round-{change.round}/full.diff"),
             incremental=incremental)
 
-    def _call_gemini(self, change, step, prompt):
-        prices = self.config.project.get("prices", {}).get(f"{step['model']}-{step['effort']}") \
-            or self.config.project.get("prices", {}).get(step["model"])
-        result = agents.call_agy(self.root, prompt, step["model"], step["effort"],
-                                 step["timeout_minutes"], prices=prices, env=self.env)
-        return self._after_verifier_call(change, result)
+    def _prices_for(self, model, effort):
+        prices = self.config.project.get("prices", {})
+        return prices.get(f"{model}-{effort}") or prices.get(model)
+
+    def _call_step_agent(self, step, prompt, sandbox="workspace-write", fallback=False):
+        agent = step["fallback_agent" if fallback else "agent"]
+        model = step["fallback_model" if fallback else "model"]
+        effort = step["fallback_effort" if fallback else "effort"]
+        if agent == "claude":
+            max_turns = step["fallback_max_turns"] if fallback else step["max_turns"]
+            tools = ["Read", "Grep", "Glob"] if fallback else step["allowed_tools"]
+            result = agents.call_claude(
+                self.root, prompt, model, effort, max_turns, tools,
+                step["timeout_minutes"], env=self.env)
+            quota.remember_claude(self.root, result.rate_limit)
+            return result
+        if agent == "agy":
+            return agents.call_agy(
+                self.root, prompt, model, effort, step["timeout_minutes"],
+                prices=self._prices_for(model, effort), env=self.env)
+        if agent == "codex":
+            return agents.call_codex(
+                self.root, prompt, model, effort, sandbox, step["timeout_minutes"],
+                prices=self._prices_for(model, effort), env=self.env)
+        raise ChangeError(f"unsupported agent {agent!r}")
+
+    def _call_primary_verifier(self, change, step, prompt):
+        head_before = git(self.root, "rev-parse", "HEAD")
+        result = self._call_step_agent(step, prompt, sandbox="read-only", fallback=False)
+        return self._after_verifier_call(change, result, head_before)
 
     def _call_fallback(self, change, step, prompt):
-        result = agents.call_claude(self.root, prompt, step["fallback_model"], step["fallback_effort"],
-                                    step["fallback_max_turns"], ["Read", "Grep", "Glob"],
-                                    step["timeout_minutes"], env=self.env)
-        quota.remember_claude(self.root, result.rate_limit)
-        return self._after_verifier_call(change, result)
+        head_before = git(self.root, "rev-parse", "HEAD")
+        result = self._call_step_agent(step, prompt, sandbox="read-only", fallback=True)
+        return self._after_verifier_call(change, result, head_before)
 
-    def _after_verifier_call(self, change, result):
-        written = self._changed_files(exclude=[change.relative("metrics.json")])
-        if written:
-            # CA29: a verifier that writes fails, and what it wrote is dropped.
-            self._discard()
+    def _after_verifier_call(self, change, result, head_before):
+        if self._revert_direct_commits(head_before):
             change.save()
-            result.ok, result.reason = False, f"the verifier wrote files: {', '.join(written)}"
+            result.ok, result.reason = False, "the verifier committed directly"
+        else:
+            written = self._changed_files(exclude=[change.relative("metrics.json")])
+            if written:
+                # CA29: a verifier that writes fails, and what it wrote is dropped.
+                self._discard()
+                change.save()
+                result.ok, result.reason = False, f"the verifier wrote files: {', '.join(written)}"
         change.record_call("verify", change.metrics.get("verify_attempts", 0) + 1, result, self.clock())
         return result
 
@@ -549,7 +578,9 @@ class Runner:
     def _quota_reading(self, provider):
         if provider == "anthropic":
             return quota.claude_percent(self.root, self.clock())
-        return quota.agy_percent(self.root, self.config.step("verify")["model"], env=self.env)
+        if provider == "google":
+            return quota.agy_percent(self.root, self.config.step("verify")["model"], env=self.env)
+        return None, f"no 5-hour quota reader for {provider}"
 
     def _quota_blocked(self, change, provider, check_only=False):
         percent, source = self._quota_reading(provider)
@@ -623,6 +654,13 @@ class Runner:
     def _discard(self):
         git(self.root, "checkout", "--quiet", "--", ".")
         git(self.root, "clean", "--quiet", "-fd")
+
+    def _revert_direct_commits(self, head_before):
+        if git(self.root, "rev-parse", "HEAD") == head_before:
+            return False
+        git(self.root, "reset", "--quiet", "--hard", head_before)
+        self._discard()
+        return True
 
     def _stop(self, change, reason):
         self._notify(change, reason)

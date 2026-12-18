@@ -202,6 +202,59 @@ class VerifyStepTests(unittest.TestCase):
         call = [c for c in metrics(root)["calls"] if c["agent"] == "agy"][0]
         self.assertTrue(call["cost_unknown"])
 
+    def _openai_setup(self, codex_answers, agy_answers):
+        from tests.kit.helpers import BASE_TIERS, SPEC_TEXT, codex_answer, fake_env, make_repo
+        from kit import config
+        from kit.change import new_change
+        from kit.loop import Runner
+
+        now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+        project = (BASE_PROJECT
+                   .replace('spec = ["anthropic"]', 'spec = ["openai"]')
+                   .replace('write = ["anthropic"]', 'write = ["openai"]')
+                   .replace('verify = ["google", "anthropic"]', 'verify = ["google", "openai"]')
+                   + '\n[prices."openai-model"]\ninput_usd_per_mtok = 2.0\n'
+                   'cached_input_usd_per_mtok = 0.1\noutput_usd_per_mtok = 10.0\n')
+        tiers = BASE_TIERS + '\n[[models]]\ntier = 1\nprovider = "openai"\nmodel = "openai-fallback"\n'
+        root = make_repo(self, project=project, tiers=tiers)
+        settings = config.load(root)
+        new_change(root, settings, "Add a camera", now=now)
+        env, path = fake_env(self, root, {
+            "codex": [codex_answer(files={"changes/001/spec.md": SPEC_TEXT}), *codex_answers],
+            "agy": list(agy_answers),
+        })
+        runner = Runner(root, settings, clock=lambda: now, env=env)
+        runner.advance("1")
+        runner.approve("1", "Leo")
+        return root, runner, path
+
+    def test_codex_writer_with_agy_verifier_merges(self):
+        from tests.kit.helpers import codex_answer
+        root, runner, script = self._openai_setup(
+            [codex_answer(files=CODE, input_tokens=1000, cached_input_tokens=500, output_tokens=100)],
+            [agy_answer()],
+        )
+        self.assertEqual(runner.advance("1"), "merged")
+        m = metrics(root)
+        self.assertTrue(m["quota_ceiling"]["openai"].startswith("inactive"))
+        self.assertEqual(m["summary"]["writer"], ["openai/openai-model"])
+        self.assertEqual(m["summary"]["verifiers"], ["google/gemini-verifier"])
+        codex_calls = [c for c in fake_calls(script) if c["agent"] == "codex"]
+        self.assertEqual(codex_calls[1]["argv"][codex_calls[1]["argv"].index("--sandbox") + 1], "workspace-write")
+
+    def test_codex_fallback_runs_in_readonly_sandbox_when_agy_fails(self):
+        from tests.kit.helpers import codex_answer
+        root, runner, script = self._openai_setup(
+            [codex_answer(files=CODE), codex_answer(text=report_text())],
+            [agy_answer(status="ERROR", exit_code=1)],
+        )
+        self.assertEqual(runner.advance("1"), "waiting-verifier")
+        codex_calls = [c for c in fake_calls(script) if c["agent"] == "codex"]
+        fallback_argv = codex_calls[-1]["argv"]
+        self.assertEqual(fallback_argv[fallback_argv.index("--sandbox") + 1], "read-only")
+        self.assertEqual(fallback_argv[fallback_argv.index("-m") + 1], "openai-fallback")
+        self.assertEqual(metrics(root)["verifications"][0]["verifier"], "fallback")
+
 
 if __name__ == "__main__":
     unittest.main()

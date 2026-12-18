@@ -134,6 +134,59 @@ class CliContractTests(unittest.TestCase):
         self.assertAlmostEqual(percent, 4.04441952705383, places=6)
         self.assertEqual(source, "agy usage --json")
 
+    def test_codex_ok_contract(self):
+        sample = _sample("codex-ok.jsonl")
+        prices = {
+            "input_usd_per_mtok": 2.0,
+            "cached_input_usd_per_mtok": 0.1,
+            "output_usd_per_mtok": 10.0,
+        }
+        with mock.patch.object(agents, "_run", return_value=(0, sample, "", False, 3.2)):
+            result = agents.call_codex(
+                Path("/work/sample"), "write a.txt", "gpt-6.2-sol", "low", "workspace-write",
+                5, prices=prices)
+
+        expected_usage = {
+            "input_tokens": 28179,
+            "cached_input_tokens": 25420,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 66,
+            "reasoning_output_tokens": 0,
+        }
+        self.assertTrue(result.ok)
+        self.assertEqual(result.reason, "")
+        self.assertEqual(result.text, "ok")
+        self.assertAlmostEqual(result.cost_usd, 0.00872, places=10)
+        self.assertNotIn("cost_unknown", result.raw)
+        self.assertEqual(result.usage, expected_usage)
+
+        with mock.patch.object(agents, "_run", return_value=(0, sample, "", False, 3.2)):
+            unpriced = agents.call_codex(
+                Path("/work/sample"), "write a.txt", "gpt-6.2-sol", "low", "workspace-write", 5)
+
+        self.assertTrue(unpriced.ok)
+        self.assertEqual(unpriced.cost_usd, 0.0)
+        self.assertTrue(unpriced.raw.get("cost_unknown"))
+        self.assertEqual(unpriced.usage, expected_usage)
+
+    def test_codex_readonly_denied_contract(self):
+        sample = _sample("codex-denied.jsonl")
+        with mock.patch.object(agents, "_run", return_value=(0, sample, "", False, 2.5)):
+            result = agents.call_codex(
+                Path("/work/sample"), "run touch ro.txt", "gpt-6.2-sol", "low", "read-only", 5)
+
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, "1 command(s) denied by sandbox")
+        self.assertIn("read-only", result.text)
+        self.assertTrue(result.raw.get("cost_unknown"))
+        self.assertEqual(result.usage, {
+            "input_tokens": 27792,
+            "cached_input_tokens": 25231,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 87,
+            "reasoning_output_tokens": 19,
+        })
+
 
 if __name__ == "__main__":
     unittest.main()

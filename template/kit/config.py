@@ -22,13 +22,12 @@ PROVIDERS = {"anthropic", "google", "openai"}
 
 # The CLI the kit drives for each provider in each role. A provider with no
 # entry may be listed in model-tiers.toml but not chosen for that role until
-# the kit has an adapter for it, proved by a spike (ADR 0015). Only Claude
-# Code has the writer's isolation rules (R30), so only it writes for now.
+# the kit has an adapter for it, proved by a spike (ADR 0015, ADR 0017).
 ROLE_AGENTS = {
-    "spec": {"anthropic": "claude"},
-    "write": {"anthropic": "claude"},
-    "verify": {"google": "agy"},
-    "fallback": {"anthropic": "claude"},
+    "spec": {"anthropic": "claude", "openai": "codex"},
+    "write": {"anthropic": "claude", "openai": "codex"},
+    "verify": {"google": "agy", "openai": "codex"},
+    "fallback": {"anthropic": "claude", "openai": "codex"},
 }
 
 # Step kinds the kit knows how to run. "approve" and "gates" call no model.
@@ -342,17 +341,22 @@ def _resolve(steps, providers, table):
 
 OPTIONAL_PROJECT_SECTIONS = {"prices"}
 PRICE_KEYS = {"input_usd_per_mtok", "output_usd_per_mtok"}
+PRICE_OPTIONAL_KEYS = {"cached_input_usd_per_mtok"}
 
 
 def _validate_project(project):
     unknown = set(project) - set(PROJECT_KEYS) - OPTIONAL_PROJECT_SECTIONS
     # [prices."<model>"] gives the list price of a model whose CLI reports
-    # tokens but no dollars (the AGY). Without it, that cost is recorded as
-    # unknown and left out of the ceiling and of M1.
+    # tokens but no dollars (AGY and Codex). Without it, that cost is recorded
+    # as unknown and left out of the ceiling and of M1.
     for model, prices in project.get("prices", {}).items():
-        if not isinstance(prices, dict) or set(prices) != PRICE_KEYS:
-            raise ConfigError(f"ai-kit.toml: [prices.\"{model}\"] needs exactly {sorted(PRICE_KEYS)}")
-        if not all(isinstance(v, (int, float)) and v >= 0 for v in prices.values()):
+        if not isinstance(prices, dict) or not PRICE_KEYS <= set(prices) \
+                or set(prices) - PRICE_KEYS - PRICE_OPTIONAL_KEYS:
+            raise ConfigError(
+                f"ai-kit.toml: [prices.\"{model}\"] needs {sorted(PRICE_KEYS)}"
+                f" and may add {sorted(PRICE_OPTIONAL_KEYS)}")
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+                   for v in prices.values()):
             raise ConfigError(f"ai-kit.toml: [prices.\"{model}\"] values must be non-negative numbers")
     if unknown:
         raise ConfigError(f"ai-kit.toml: unknown sections {sorted(unknown)}")

@@ -99,6 +99,62 @@ class WriteStepTests(unittest.TestCase):
         self.assertIn("cost ceiling", metrics(root)["reason"])
         self.assertEqual(len(fake_calls(script)), 1)
 
+    def test_writer_direct_commit_is_reverted_and_fails_attempt(self):
+        # CA2, R30, ADR 0017: a writer that runs `git commit` has HEAD reset and attempt failed.
+        import sys
+        import tempfile
+        from datetime import datetime, timezone
+        from pathlib import Path
+        from tests.kit.helpers import BASE_TIERS, SPEC_TEXT, codex_answer, fake_env, make_repo
+        from kit import config
+        from kit.change import new_change
+        from kit.loop import Runner
+
+        now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
+        project = (BASE_PROJECT
+                   .replace('spec = ["anthropic"]', 'spec = ["openai"]')
+                   .replace('write = ["anthropic"]', 'write = ["openai"]')
+                   .replace('verify = ["google", "anthropic"]', 'verify = ["google", "openai"]'))
+        tiers = BASE_TIERS + '\n[[models]]\ntier = 1\nprovider = "openai"\nmodel = "openai-fallback"\n'
+        root = make_repo(self, project=project, tiers=tiers)
+        settings = config.load(root)
+        new_change(root, settings, "Probe", now=now)
+
+        with tempfile.TemporaryDirectory(prefix="kit-commit-probe-") as tmp:
+            committer = Path(tmp) / "codex_committer.py"
+            committer.write_text(
+                "import json, os, subprocess, sys\n"
+                "from pathlib import Path\n"
+                "script = Path(os.environ['KIT_FAKE_SCRIPT'])\n"
+                "counter = script.with_name(script.name + '.probe.count')\n"
+                "idx = int(counter.read_text()) if counter.exists() else 0\n"
+                "counter.write_text(str(idx + 1))\n"
+                "answers = json.loads(script.read_text())['codex']\n"
+                "ans = answers[idx]\n"
+                "for p, c in ans.get('files', {}).items():\n"
+                "    t = Path(p); t.parent.mkdir(parents=True, exist_ok=True); t.write_text(c)\n"
+                "if idx == 1:\n"
+                "    subprocess.run(['git', 'add', 'rogue.txt'], check=True)\n"
+                "    subprocess.run(['git', 'commit', '-q', '-m', 'rogue commit'], check=True)\n"
+                "print(ans['stdout'])\n",
+                encoding="utf-8",
+            )
+            env, _ = fake_env(self, root, {"codex": [
+                codex_answer(files={"changes/001/spec.md": SPEC_TEXT}),
+                codex_answer(files={"rogue.txt": "bad"}),
+                codex_answer(),
+            ]})
+            env["KIT_CODEX_CMD"] = f"{sys.executable} {committer}"
+            runner = Runner(root, settings, clock=lambda: now, env=env)
+            runner.advance("1")
+            runner.approve("1", "Leo")
+            head_after_approve = git(root, "rev-parse", "change/001")
+            self.assertEqual(runner.advance("1"), "stopped")
+            self.assertFalse((root / "rogue.txt").exists())
+            log = git(root, "log", "--format=%s", f"{head_after_approve}..change/001")
+            self.assertNotIn("rogue commit", log)
+            self.assertIn("committed directly", metrics(root)["calls"][1]["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()
