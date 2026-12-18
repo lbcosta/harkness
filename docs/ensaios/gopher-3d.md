@@ -101,5 +101,66 @@ Orçamento: `max_cost_usd = 15` por mudança; confira as cotas do ChatGPT Plus e
 ## Passo 3. Relatório
 Compare com as issues E4 feitas pelo `/vai` (só referência). Registre em `docs/ensaios/gopher-3d.md`, seção **Resultado**: reprovações, perguntas na spec, defeitos do kit, custo, tempo, plataforma. Métricas ficam fora do M6.
 
+## Resultado (parcial, 2026-12-18)
+
+> Seção em construção. `2a` e `2b` fechadas; a `2c` está pendente. Passos 0b e 1 mergeados (harkness PR 24 e 25; gopher-3d PR 52).
+
+### Plataforma
+WSL2 Ubuntu do Leo, `~/gopher-3d` em `ensaio/kit`, `codex 0.179.0` (ChatGPT Plus), `agy 1.6.0` (Google AI Pro), `gdtoolkit 4.8.0`, `Godot 4.8-stable` Linux headless, `gitleaks`. Nenhum ajuste no `kit` foi necessário para rodar.
+
+### Mudança 2a (`change/001`, gopher-3d PR 53, merge `e28288f` em `ensaio/kit`)
+| Etapa | Agente / modelo | Resultado | Tempo | Custo de lista |
+|---|---|---|---|---|
+| `spec` | `codex` / `gpt-6.3-astra` `medium` | ok | 50,95 s | US$ 0,28 |
+| aprovação humana | Leo | spec aprovada | — | — |
+| `write` | `codex` / `gpt-6.2-sol` `medium` | ok | 99,91 s | US$ 0,11 |
+| `gates` | lint, format, test (gdUnit4 headless, `CI=1`), secrets | passou na 1ª rodada | — | — |
+| `verify` | `agy` / `gemini-4-neon` `medium` | aprovado, 0 achados | 31,25 s | US$ 0,12 |
+| `integrate` | PR 53 aberto e mesclado pelo `kit` em `ensaio/kit` | merged | — | — |
+
+- Total: **US$ 0,51** de lista; `kit advance` após a aprovação levou **3 min 9 s** de relógio. 1 rodada de verificação, 0 reprovações, reserva não acionado, 0 h de espera por cota.
+- Diff fora de `changes/`: `src/sim/colony.gd` (+7), `src/sim/gopher.gd` (+3), `tests/test_colony.gd` (+148/−2), `tests/test_gopher.gd` (+60).
+- Tokens: `openai` 465.550 de entrada (421.544 em cache) e 5.266 de saída; `google` 23.710 de entrada, 3.484 de saída, 3.114 de raciocínio.
+- Como no imagin3d, a intenção era prescritiva (spec já detalhada pelo coordenador), então a `2a` não estressou o laço; ela prova que o `kit` roda no gopher-3d com o par `openai` + `google`.
+
+### Mudança 2b (`change/002`, gopher-3d PR 54, merge `53e90cd` em `ensaio/kit`)
+| Etapa | Agente / modelo | Resultado | Tempo | Custo de lista |
+|---|---|---|---|---|
+| `spec` | `codex` / `gpt-6.3-astra` `medium` | ok | 110,25 s | US$ 0,59 |
+| aprovação humana | Leo | spec aprovada | — | — |
+| `write` | `codex` / `gpt-6.2-sol` `medium` | ok | 502,73 s | US$ 0,59 |
+| `gates` | lint, format, test, secrets | passou na 1ª rodada | — | — |
+| `verify` | `agy` / `gemini-4-neon` `medium` | aprovado, 0 achados | 106,05 s | US$ 0,48 |
+| `integrate` | PR 54 aberto e mesclado pelo `kit` | merged | — | — |
+
+- Total: **US$ 1,66** de lista; `kit advance 002` levou 1 min 53 s até a spec e **11 min 10 s** após a aprovação. 1 rodada de verificação, 0 reprovações, reserva não acionado.
+- Diff fora de `changes/`: 17 arquivos, **+1.220/−66** (novos `src/sim/family.gd` e `src/sim/couple.gd`; mudanças em `colony.gd`, `event.gd`, `mind.gd`, `simulation.gd`, `social.gd`, `texts.gd`; novo `tests/test_family.gd` com 367 linhas e testes em mais 8 suítes). Conferência pontual do coordenador: as 7 constantes de `Family` batem com a tabela "Parâmetros" de `docs/spec/reproducao.md`.
+- Tokens: `openai` 2.441.840 de entrada (2.321.394 em cache) e 26.546 de saída; `google` 88.943 de entrada, 14.485 de saída, 13.864 de raciocínio.
+- **Achado:** a intenção ainda era prescritiva (interface e regras da issue 48 copiadas), e a `2b` também passou de primeira. Um diff de 1.220 linhas aprovado com 0 achados em 106 s é sinal a examinar: ou a spec + portões bastaram, ou o verificador é pouco exigente. O ensaio ainda não produziu nenhuma reprovação; só a `2c` pode separar as duas hipóteses.
+- Não cobertos pelos portões (pedidos na issue 48): a assertiva de desempenho de `tests/test_tick_cost.gd` (desligada por `CI=1`) e a Simulação longa de 10 minutos. Ficam para o CI Windows / máquina do Leo antes de qualquer merge em `develop`.
+
+### Cota do Gemini e do Antigravity (achado operacional)
+Leituras de `agy usage --json` (reset de `gemini-weekly` em `2026-12-21T14:58:39Z`):
+
+| Momento (UTC, 18/12) | `gemini-weekly` | `gemini-5h` | `3p-weekly` | `3p-5h` |
+|---|---|---|---|---|
+| ~13:35 (antes da 2a) | 7,14% | 59,94% | — | — |
+| ~13:50 (antes do `approve` da 2a) | 3,17% | 43,74% | 90,48% | 80,96% |
+| ~13:53 (depois do `verify` da 2a) | 2,17% | 42,73% | 90,48% | 80,96% |
+| ~14:05 (antes do `approve` da 2b) | 2,17% | 42,73% | 64,82% | 29,65% |
+| ~14:18 (depois do `verify` da 2b) | 2,17% | 40,73% | 64,82% | 29,65% |
+
+- O `verify` da 2a baixou a semanal em ~1 ponto; o `verify` da 2b, ~4 vezes maior em tokens (103 mil), **não mexeu na semanal** e baixou a de 5 h em 2 pontos. A leitura semanal não é proporcional a tokens (granularidade ou atraso de contabilização); não serve para estimar custo por verificação.
+- A queda de ~4 pontos da semanal entre 13:35 e 13:50 continua sem causa isolada. A hipótese anterior (sessão de coordenação no mesmo balde) **não se sustenta**: a sessão de coordenação usa modelo de terceiro no Antigravity e aparece no balde `3p` (de 80,96% para 29,65% na janela de 5 h em ~15 min, sem chamada do `kit`).
+- O teto de cota do `kit` lê só a janela de 5 h (C49). Se o `agy` falhar por cota semanal, o reserva verifica e o merge espera a checagem do Gemini (R3, C20). Comportamento previsto; até aqui não aconteceu.
+
+### Defeito do kit reproduzido
+- **`metrics.json` nunca grava o PR.** Em `_integrate()` (`kit/loop.py`), `change.metrics["pull_request"] = url` é atribuído depois do commit `merged` e do merge, e nunca é salvo nem commitado; `pull_request` fica `null` em `changes/001` e `changes/002` na `ensaio/kit`. Correção pequena (gravar o PR em commit posterior na base ou antes do merge com URL prevista); só entra por PR no harkness com teste (ADR 0016), se o Leo quiser.
+
+### Mudança 2c
+Pendente. Ver [handoff de 2026-12-21](../handoff-2026-12-21.md).
+
 ## Perguntas em aberto para o Leo
-- Aprovação explícita dos PRs abertos do Passo 0b (`harkness`) e do Passo 1 (`gopher-3d` -> `ensaio/kit`) para seguir imediatamente ao Passo 2 (`2a`).
+- Rodar a `2c` já (a `spec` só usa `codex`; o `verify` arrisca o reserva e espera até o reset) ou depois do reset de 21/12.
+- Corrigir agora o defeito do `pull_request` ou deixar para o Claude.
+- Merge de `ensaio/kit` em `develop` no gopher-3d: só depois do teste de desempenho e da Simulação longa no Windows, e sem o `AGENTS.md`/`CLAUDE.md`/`.claude/settings.json` do ensaio.
