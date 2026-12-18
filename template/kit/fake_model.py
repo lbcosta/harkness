@@ -1,12 +1,12 @@
-"""A stand-in for the `claude` and `agy` CLIs that replays recorded answers.
+"""A stand-in for the `claude`, `agy` and `codex` CLIs that replays recorded answers.
 
-The kit's tests and negative tests point KIT_CLAUDE_CMD or KIT_AGY_CMD at
-`python3 -m kit.fake_model claude|agy`, so the loop runs end to end without
-spending quota (R31).
+The kit's tests and negative tests point KIT_CLAUDE_CMD, KIT_AGY_CMD or
+KIT_CODEX_CMD at `python3 -m kit.fake_model claude|agy|codex`, so the loop runs
+end to end without spending quota (R31).
 
 KIT_GH_CMD may point at `python3 -m kit.fake_model gh` too.
 
-KIT_FAKE_SCRIPT names a JSON file: {"claude": [answer, ...], "agy": [...]}.
+KIT_FAKE_SCRIPT names a JSON file: {"claude": [answer, ...], "agy": [...], "codex": [...]}.
 Each call takes the next answer of its agent. An answer may hold:
   files   {path: content} written under the current folder (a writer's edit)
   stdout  a JSON object or a string printed to stdout

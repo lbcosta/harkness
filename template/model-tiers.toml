@@ -8,8 +8,9 @@
 # table when a provider launches or retires a model, and keep the model IDs
 # as the CLI accepts them (`claude --model`, `agy models`, Codex `/model`).
 #
-# A row whose provider the kit cannot run yet (OpenAI, through Codex) is
-# kept for reference; choosing it in ai-kit.toml is refused (ADR 0015).
+# OpenAI (through `codex exec`) is supported for all roles under ADR 0017;
+# a provider without an adapter in a chosen role (such as Google as writer) is
+# refused (ADR 0015).
 
 [[models]]
 tier = 1

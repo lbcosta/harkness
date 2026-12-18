@@ -30,9 +30,11 @@ fallback_merge_wait_hours = 24
 # Chosen when the project starts (R34). Each role lists providers in order
 # of preference; model-tiers.toml gives each provider's model per tier.
 # The verifier is the first provider in its list that is not the writer's,
-# and the next one is its fallback (R3). Today the kit runs Claude for spec,
-# write and the fallback, and Gemini (through the AGY) for verify; any other
-# choice is refused until the kit has an adapter for it (ADR 0015).
+# and the next one is its fallback (R3). Today the kit runs Claude Code
+# (anthropic) and Codex CLI (openai) for spec, write and fallback, and
+# Gemini (google, through the AGY) or Codex CLI (openai) for verify; any
+# provider without an adapter in a role (such as google as writer) is refused
+# (ADR 0015, ADR 0017).
 spec = ["anthropic"]
 write = ["anthropic"]
 verify = ["google", "anthropic"]

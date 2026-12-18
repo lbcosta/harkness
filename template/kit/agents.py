@@ -48,7 +48,7 @@ class CallResult:
 
 
 def _command(agent, env):
-    default = {"claude": "claude", "agy": "agy"}[agent]
+    default = {"claude": "claude", "agy": "agy", "codex": "codex"}[agent]
     return shlex.split(env.get(f"KIT_{agent.upper()}_CMD", default))
 
 
@@ -197,12 +197,20 @@ def parse_agy_stream(stdout):
 def agy_cost(usage, prices):
     """List-price cost, or None when the model has no price in ai-kit.toml.
 
-    Input counts at the full price, with no cache discount (C29).
+    Without cached_input_usd_per_mtok, all input counts at full price (C29).
     """
     if not prices:
         return None
-    return (usage.get("input_tokens", 0) * prices["input_usd_per_mtok"]
+    total_in = usage.get("input_tokens", 0)
+    cached_in = min(usage.get("cached_input_tokens", 0), total_in)
+    uncached_in = total_in - cached_in
+    cached_rate = prices.get("cached_input_usd_per_mtok", prices["input_usd_per_mtok"])
+    return (uncached_in * prices["input_usd_per_mtok"]
+            + cached_in * cached_rate
             + usage.get("output_tokens", 0) * prices["output_usd_per_mtok"]) / 1_000_000
+
+
+token_cost = agy_cost
 
 
 def call_agy(cwd, prompt, model, effort, timeout_minutes, prices=None, env=None):
@@ -228,6 +236,108 @@ def call_agy(cwd, prompt, model, effort, timeout_minutes, prices=None, env=None)
         result.reason = f"exit {code}, status {final.get('status')}, {reason}"
     elif denied:
         result.reason = f"{len(denied)} tool step(s) denied"
+    else:
+        result.ok = True
+    return result
+
+
+CODEX_SANDBOXES = ("workspace-write", "read-only")
+
+
+def codex_argv(env, prompt, model, effort, sandbox):
+    if sandbox not in CODEX_SANDBOXES:
+        raise ValueError(f"unsupported codex sandbox {sandbox!r}")
+    return [*_command("codex", env), "exec", "--json", "--ephemeral",
+            "--ignore-user-config", "--sandbox", sandbox,
+            "-m", model, "-c", f"model_reasoning_effort={json.dumps(effort)}",
+            prompt]
+
+
+def parse_codex_stream(stdout):
+    """Returns (summary dict, sandbox denials) from `codex exec --json` JSONL.
+
+    Seen on codex-cli 0.179.0 (spike S3): commentary and final_answer messages
+    arrive as item.completed agent_message items; a denied command in read-only
+    sandbox still exits 0 with turn.completed, showing up only as a failed
+    command_execution item with 'Command denied by sandbox'.
+    """
+    completed = False
+    usage = {}
+    last_message = ""
+    final_answer = ""
+    error = ""
+    turn_event = {}
+    sandbox_denials = []
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        kind = event.get("type")
+        if kind == "turn.completed":
+            completed = True
+            turn_event = event
+            for key, value in (event.get("usage") or {}).items():
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    usage[key] = usage.get(key, 0) + value
+        elif kind == "turn.failed":
+            completed = False
+            turn_event = event
+            err = event.get("error")
+            error = str(err.get("message") or "") if isinstance(err, dict) else str(err or "")
+        elif kind == "error" and event.get("message"):
+            error = str(event["message"])
+        elif kind == "item.completed":
+            item = event.get("item")
+            if not isinstance(item, dict):
+                continue
+            item_type = item.get("type")
+            if item_type == "agent_message":
+                text = item.get("text") or ""
+                last_message = text
+                if item.get("phase") == "final_answer":
+                    final_answer = text
+            elif item_type == "command_execution" \
+                    and "Command denied by sandbox" in (item.get("aggregated_output") or ""):
+                sandbox_denials.append(item)
+    return {
+        "completed": completed,
+        "usage": usage,
+        "text": final_answer or last_message,
+        "error": error,
+        "raw": turn_event,
+    }, sandbox_denials
+
+
+def call_codex(cwd, prompt, model, effort, sandbox, timeout_minutes, prices=None, env=None):
+    env = dict(env if env is not None else os.environ)
+    argv = codex_argv(env, prompt, model, effort, sandbox)
+    code, stdout, stderr, timed_out, seconds = _run(argv, cwd, timeout_minutes * 60, env)
+    result = CallResult(agent="codex", provider="openai", model=model, effort=effort,
+                        ok=False, seconds=seconds)
+    if timed_out:
+        result.reason = f"time limit of {timeout_minutes} min reached"
+        return result
+    info, sandbox_denials = parse_codex_stream(stdout)
+    result.usage = info["usage"]
+    cost = token_cost(result.usage, prices)
+    raw = dict(info["raw"])
+    if cost is None:
+        raw["cost_unknown"] = True
+    else:
+        result.cost_usd = cost
+    result.raw = raw
+    result.text = info["text"]
+    if code != 0 or not info["completed"]:
+        detail = info["error"] or stderr.strip()[:500] or "no turn.completed event"
+        result.reason = f"exit {code}, {detail}"
+    elif sandbox == "read-only" and sandbox_denials:
+        result.reason = f"{len(sandbox_denials)} command(s) denied by sandbox"
     else:
         result.ok = True
     return result

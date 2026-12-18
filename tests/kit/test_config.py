@@ -83,6 +83,33 @@ class ConfigTests(unittest.TestCase):
              verify["model"], verify["fallback_model"]),
             ("claude-opus-5-5", "claude-sonnet-5-5", "gemini-4-neon", "claude-opus-5-5"))
 
+    def test_shipped_configuration_with_openai_writer_resolves_decided_models(self):
+        # ADR 0017: OpenAI (Codex) as spec/write/fallback with Google (AGY) as verifier.
+        files = {name: (TEMPLATE / name).read_text(encoding="utf-8")
+                 for name in ("route.toml", "ai-kit.toml", "model-tiers.toml")}
+        project = (files["ai-kit.toml"]
+                   .replace('spec = ["anthropic"]', 'spec = ["openai"]')
+                   .replace('write = ["anthropic"]', 'write = ["openai"]')
+                   .replace('verify = ["google", "anthropic"]', 'verify = ["google", "openai"]'))
+        steps = self.load(files["route.toml"], project, files["model-tiers.toml"])
+        verify = steps.step("verify")
+        self.assertEqual(
+            (steps.step("spec")["model"], steps.step("write")["model"],
+             verify["model"], verify["fallback_model"]),
+            ("gpt-6.3-astra", "gpt-6.2-sol", "gemini-4-neon", "gpt-6.3-astra"))
+        self.assertEqual(
+            (steps.step("spec")["agent"], steps.step("write")["agent"],
+             verify["agent"], verify["fallback_agent"]),
+            ("codex", "codex", "agy", "codex"))
+
+    def test_prices_accept_optional_cached_rate_and_reject_bool(self):
+        good = (BASE_PROJECT + '\n[prices."openai-model"]\n'
+                'input_usd_per_mtok = 2.0\ncached_input_usd_per_mtok = 0.1\noutput_usd_per_mtok = 10.0\n')
+        self.assertEqual(self.load(project=good).project["prices"]["openai-model"]["cached_input_usd_per_mtok"], 0.1)
+        bad = (BASE_PROJECT + '\n[prices."openai-model"]\n'
+               'input_usd_per_mtok = true\noutput_usd_per_mtok = 10.0\n')
+        self.assertRejected("non-negative numbers", project=bad)
+
     def test_write_cannot_run_before_approval(self):
         # R23: the route may not put the writer before the approval.
         self.assertRejected("step 'approve' must come before 'write'",

@@ -66,47 +66,40 @@ Executado na VM Linux remota Ubuntu 24.04 x86_64 do Antigravity (mesma base de S
    - `gpt-6.2-sol`: `input_usd_per_mtok = 2.0`, `output_usd_per_mtok = 10.0` (`developers.openai.com/api/docs/pricing`)
 5. **Agentes do laço sem esperar segunda-feira:** não esperar a renovação da cota do Claude; prosseguir no Passo 2 usando **Codex CLI (`openai`, ChatGPT Plus)** e **AGY (`google`, Google AI Pro)** como os dois agentes das tarefas.
 
-## Passo 0b. Spike S3 do Codex CLI e adaptador `openai` no `kit`
-- **Por que antes do Passo 1:** `template/kit/config.py` (`ROLE_AGENTS`) hoje só aceita `anthropic` (`claude`) em `spec`, `write` e `fallback`, e a [ADR 0015](../adr/0015-tiers-de-modelo-por-papel.md) exige spike + isolamento equivalente ao do Claude Code (R30) antes de habilitar outro provedor num papel.
-- **Par de papéis recomendado:**
-  - **Construtor e reserva = `openai` (`codex exec`)**: `spec` Tier 1 (`gpt-6.3-astra`, `medium`), `write` Tier 2 (`gpt-6.2-sol`, `medium`), `fallback` Tier 1 (`gpt-6.3-astra`, `medium`), usando `--json --ephemeral --ignore-user-config --sandbox workspace-write` (que usa `bubblewrap` no Linux/WSL com rede desligada por padrão, cumprindo R30/CA29) e `--sandbox read-only` no reserva.
-  - **Verificador = `google` (`agy -p`)**: `verify` Tier 2 (`gemini-4-neon`, `medium`), reaproveitando o adaptador só-leitura já provado no Spike S1 e no M2 (já que `agy -p` não possui sandbox `bwrap` de escrita restrita à pasta).
-- **O que o Spike S3 confere no WSL2 do Leo:**
-  - versões e login (`codex --version`, `codex login status`, `agy --version`, `gitleaks version`, `bwrap --version`);
-  - formato JSONL de `codex exec --json` (`thread.started`, `turn.completed`, `turn.failed`, campos de `usage`, e eventual evento de cota);
-  - bloqueio de escrita em `--sandbox read-only` e bloqueio de rede em `--sandbox workspace-write`;
-  - aceitação de `gpt-6.3-astra` com esforço `medium` no plano ChatGPT Plus (e como `codex exec` restringe escrita de `spec` a `changes/NNN/spec.md` ou descarta fora dela em `loop.py`).
-- **Entrega:** o adaptador entra por PR próprio no `harkness` (com **ADR 0017** atualizando a ADR 0015 onde ela exigia esperar marco próprio, fixtures reais capturadas em `tests/kit/fixtures/cli/`, testes unitários e cenários negativos).
+## Passo 0b. Spike S3 do Codex CLI e adaptador `openai` no `kit` (concluído em 2026-12-17)
+- **Resultado do Spike S3:** aprovado no WSL2 Ubuntu do Leo (`codex-cli 0.179.0`, `Logged in using ChatGPT`, `agy 1.6.0`, `bubblewrap 0.9.0`). Ver evidências completas em [spike-s3-codex.md](../sdlc/ai-kit/anexos/spike-s3-codex.md).
+- **Par de papéis confirmado:**
+  - **Construtor e reserva = `openai` (`codex exec`)**: `spec` Tier 1 (`gpt-6.3-astra`, `medium`), `write` Tier 2 (`gpt-6.2-sol`, `medium`), `fallback` Tier 1 (`gpt-6.3-astra`, `medium`), com `--sandbox workspace-write` em `spec`/`write` e `--sandbox read-only` no reserva.
+  - **Verificador = `google` (`agy -p`)**: `verify` Tier 2 (`gemini-4-neon`, `medium`).
+- **Entrega:** [ADR 0017](../adr/0017-adaptador-codex-por-assinatura.md), adaptador `codex` em `template/kit/`, trava de `HEAD` contra commits diretos de agentes, `cached_input_usd_per_mtok` opcional em `[prices]`, fixtures reais capturadas em `tests/kit/fixtures/cli/`, testes unitários e cenários negativos.
 
 ## Passo 1. Instalar o kit numa branch isolada do gopher-3d (sem rodar o laço)
 Crie a branch base **`ensaio/kit`** a partir de `develop` no `gopher-3d` e abra um PR da branch `ensaio/instalar-kit` -> `ensaio/kit`. Copie `template/kit/` (já com o adaptador `openai` do Passo 0b), `route.toml`, `model-tiers.toml` e `ai-kit.toml` do harkness `main` (referência: PR 2 e PR 12 do imagin3d). Configure a branch nova para o `kit`:
 - **`ai-kit.toml`:**
   - `[merge] base_branch = "ensaio/kit"`.
   - `[providers]`: `spec = ["openai"]`, `write = ["openai"]`, `verify = ["google", "openai"]`.
-  - `[prices]`: entradas para `gemini-4-neon` (`3.0 / 15.0`), `gpt-6.3-astra` (`8.0 / 40.0`) e `gpt-6.2-sol` (`2.0 / 10.0`).
+  - `[prices]`: entradas para `gemini-4-neon` (`3.0 / 15.0`), `gpt-6.3-astra` (`8.0 / 0.4 / 40.0`) e `gpt-6.2-sol` (`2.0 / 0.1 / 10.0`).
   - `[gates] commands` para rodar no WSL2 Ubuntu:
     - `lint`: `gdlint src tests`
     - `format`: `gdformat --check src tests`
-    - `test`: `mkdir -p .godot && "$GODOT_BIN" --headless --path . --import > .godot/import.log 2>&1 && CI=1 "$GODOT_BIN" --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -c -rd .godot/relatorios -a tests; rc=$?; git clean -qf -- '*.uid'; exit $rc`
+    - `test`: `mkdir -p .godot && "${GODOT_BIN:-godot}" --headless --path . --import > .godot/import.log 2>&1 && CI=1 "${GODOT_BIN:-godot}" --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -c -rd .godot/relatorios -a tests; rc=$?; git clean -qf -- '*.uid'; exit $rc`
     - `secrets`: `gitleaks git --no-banner --redact --log-opts=ensaio/kit..HEAD .`
-  - `human_review_paths`: os padrões do template mais `AGENTS.md`, `project.godot`, `addons/**`, `tools/**`, `docs/spec/**`, `GLOSSARY.md`, `docs/adr/**`.
+  - `human_review_paths`: os padrões do template mais `AGENTS.md`, `project.godot`, `addons/**`, `tools/**`, `docs/spec/**`, `GLOSSARY.md`, `docs/adr/**`, `gdlintrc`, `gdformatrc`.
 - **`.gitignore`:** incluir `__pycache__/` (obrigatório; sem ele, o `kit` recusa rodar por causa de `kit/__pycache__/`). `changes/` não vai para o `.gitignore`.
 - **Governança e hooks na branch `ensaio/kit`:**
-  - Remover os hooks PowerShell de `.claude/settings.json` (ou esvaziar `hooks`), evitando erro de `powershell.exe` em `Edit|Write`.
-  - Atualizar `AGENTS.md` (lido pelo Codex) e o topo do `CLAUDE.md` para instruir o escritor do `kit`: seguir a spec aprovada em `changes/NNN/spec.md`, editar código e testes, e não usar `/vai` (que fica pausado durante o ensaio).
-Abra o PR para `ensaio/kit` no `gopher-3d` e **pare para o Leo** revisar/aprovar (pois toca `CLAUDE.md`, `.claude/**` e arquivos do `kit/`).
+  - Remover os hooks PowerShell de `.claude/settings.json` (`{}`), evitando erro de `powershell.exe` em `Edit|Write`.
+  - Atualizar `AGENTS.md` (lido pelo Codex) e apontar `CLAUDE.md` para `@AGENTS.md`, instruindo o escritor do `kit` a seguir a spec aprovada em `changes/NNN/spec.md`, editar código e testes, e não usar `/vai` (pausado durante o ensaio).
+Abra o PR para `ensaio/kit` no `gopher-3d` e **pare para o Leo** revisar/aprovar (pois toca `AGENTS.md`, `CLAUDE.md`, `.claude/**` e arquivos do `kit/`).
 
 ## Passo 2. Três mudanças (WSL2 do Leo, com Codex + AGY)
 Rode o laço (`python3 -m kit new/advance/approve`, como no imagin3d) no WSL2 Ubuntu, a partir de `ensaio/kit`, em ordem crescente de ambiguidade:
-- **2a**: uma correção ou fatia pequena de lógica — sugestão: primeira fatia da issue 48 (`Colony.name_of(id)` + campos base `mate`, `parent_ids`, `child_ids` em `Gopher`, com testes), pois o backlog aberto do `gopher-3d` não tem issue pequena de bug e a entrega continua útil se `ensaio/kit` for mesclada em `develop`.
+- **2a**: primeira fatia pequena da issue 48 (`Colony.name_of(id: int) -> String` preservando nomes de Gophers que deixaram a Colônia, mais os campos base `mate: int`, `parent_ids: PackedInt32Array` e `child_ids: PackedInt32Array` em `Gopher`, com testes), mantendo a entrega aproveitável se `ensaio/kit` for mesclada em `develop`.
 - **2b**: restante da issue **48**, Casal, Filhote e Herança (REP-*): toca vários arquivos, tem testes por ID de regra (na intenção para o `kit`, remover a restrição `Não pode mudar: tests/**`, pois `tests/test_family.gd` ainda não existe e o escritor do `kit` escreve os testes).
-- **2c**: uma intenção **vaga de propósito, escrita pelo Leo**, para forçar perguntas na spec e reprovação. Se o gopher-3d se mostrar inviável, repita no imagin3d.
+- **2c**: intenção vaga escrita para forçar perguntas/decisões na spec e eventual reprovação: `"Make older Gophers and parents behave more realistically around their family when food is scarce."` (Se o gopher-3d se mostrar inviável, repita no imagin3d.)
 Orçamento: `max_cost_usd = 15` por mudança; confira as cotas do ChatGPT Plus e do Google AI Pro antes de cada uma.
 
 ## Passo 3. Relatório
 Compare com as issues E4 feitas pelo `/vai` (só referência). Registre em `docs/ensaios/gopher-3d.md`, seção **Resultado**: reprovações, perguntas na spec, defeitos do kit, custo, tempo, plataforma. Métricas ficam fora do M6.
 
 ## Perguntas em aberto para o Leo
-- Aprovação explícita do merge do PR 24 em `main` do `harkness`.
-- Confirmação do par de papéis **Codex construtor/reserva + AGY verificador** (ADR 0017) e saída do Spike S3 no WSL2.
-- Escolha de `2a` (sugestão: fatia `Colony.name_of` + campos base de família da Issue 48) e texto da intenção vaga `2c`.
+- Aprovação explícita dos PRs abertos do Passo 0b (`harkness`) e do Passo 1 (`gopher-3d` -> `ensaio/kit`) para seguir imediatamente ao Passo 2 (`2a`).

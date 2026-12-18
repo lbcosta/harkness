@@ -140,11 +140,25 @@ SCENARIOS = [
     ("CA3", "fallback tier holds the writer's model",
      _tiers(lambda t: t.replace('model = "fallback-model"', 'model = "writer-model"'))),
     ("CA3", "verifier from a provider the kit cannot run",
-     _project(lambda p: p.replace('verify = ["google", "anthropic"]', 'verify = ["openai", "anthropic"]'))),
+     lambda files: {
+         "route": files["route"],
+         "project": (files["project"]
+                     .replace('write = ["anthropic"]', 'write = ["openai"]')
+                     .replace('verify = ["google", "anthropic"]', 'verify = ["anthropic", "openai"]')),
+         "tiers": files["tiers"] + '\n[[models]]\ntier = 1\nprovider = "openai"\nmodel = "openai-fallback"\n',
+     }),
     ("CA3", "verifier without a fallback",
      _project(lambda p: p.replace('verify = ["google", "anthropic"]', 'verify = ["google"]'))),
+    ("CA3", "OpenAI fallback tier holds the OpenAI writer's model",
+     lambda files: {
+         "route": files["route"],
+         "project": (files["project"]
+                     .replace('write = ["anthropic"]', 'write = ["openai"]')
+                     .replace('verify = ["google", "anthropic"]', 'verify = ["google", "openai"]')),
+         "tiers": files["tiers"] + '\n[[models]]\ntier = 1\nprovider = "openai"\nmodel = "openai-model"\n',
+     }),
     ("CA34", "writer from a provider the kit cannot run",
-     _project(lambda p: p.replace('write = ["anthropic"]', 'write = ["openai"]'))),
+     _project(lambda p: p.replace('write = ["anthropic"]', 'write = ["google"]'))),
     ("CA34", "tier with no model in the table",
      _route(lambda r: r.replace('tier = 2\neffort = "low"\ntimeout_minutes = 1\nmax_attempts = 2\nmax_rejections',
                                 'tier = 3\neffort = "low"\ntimeout_minutes = 1\nmax_attempts = 2\nmax_rejections'))),

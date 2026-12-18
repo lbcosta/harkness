@@ -68,11 +68,12 @@ def fake_env(test, root, script):
     env["KIT_FAKE_SCRIPT"] = str(path)
     env["KIT_CLAUDE_CMD"] = f"{sys.executable} -m kit.fake_model claude"
     env["KIT_AGY_CMD"] = f"{sys.executable} -m kit.fake_model agy"
+    env["KIT_CODEX_CMD"] = f"{sys.executable} -m kit.fake_model codex"
     env["KIT_GH_CMD"] = f"{sys.executable} -m kit.fake_model gh"
     return env, path
 
 
-def fake_calls(script_path, agents=("claude", "agy")):
+def fake_calls(script_path, agents=("claude", "agy", "codex")):
     """Model calls in order; forge (gh) and usage readings only when asked."""
     import json
     log = script_path.with_name(script_path.name + ".calls.jsonl")
@@ -108,6 +109,38 @@ def report_text(findings=(), notes=()):
     import json
     return "Here is my report.\n```json\n" + json.dumps(
         {"findings": list(findings), "notes": list(notes)}) + "\n```\n"
+
+
+def codex_answer(text="done", files=None, exit_code=0, input_tokens=100, cached_input_tokens=50,
+                 output_tokens=20, denied=False, failed=False, sleep=0):
+    """A `codex exec --json` run, in the shape codex-cli 0.179.0 prints."""
+    import json
+    events = [
+        {"type": "thread.started", "thread_id": "00000000-0000-0000-0000-000000000001"},
+        {"type": "turn.started"},
+        {"type": "item.completed",
+         "item": {"id": "item_0", "type": "agent_message", "text": "working", "phase": "commentary"}},
+    ]
+    if denied:
+        events.append({"type": "item.completed",
+                       "item": {"id": "item_1", "type": "command_execution",
+                                "command": "/bin/bash -lc 'touch x'",
+                                "aggregated_output": "Command denied by sandbox",
+                                "exit_code": 1, "status": "failed"}})
+    events.append({"type": "item.completed",
+                   "item": {"id": "item_2", "type": "agent_message",
+                            "text": text, "phase": "final_answer"}})
+    if failed:
+        events.append({"type": "turn.failed", "error": {"message": "failed"}})
+    else:
+        events.append({"type": "turn.completed",
+                       "usage": {"input_tokens": input_tokens,
+                                 "cached_input_tokens": cached_input_tokens,
+                                 "cache_write_input_tokens": 0,
+                                 "output_tokens": output_tokens,
+                                 "reasoning_output_tokens": 0}})
+    return {"stdout": "\n".join(json.dumps(e) for e in events), "exit": exit_code,
+            "files": files or {}, "sleep": sleep}
 
 
 def agy_answer(text=None, status="SUCCESS", exit_code=0, denied=False, files=None,
