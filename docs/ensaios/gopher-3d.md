@@ -101,5 +101,44 @@ Orçamento: `max_cost_usd = 15` por mudança; confira as cotas do ChatGPT Plus e
 ## Passo 3. Relatório
 Compare com as issues E4 feitas pelo `/vai` (só referência). Registre em `docs/ensaios/gopher-3d.md`, seção **Resultado**: reprovações, perguntas na spec, defeitos do kit, custo, tempo, plataforma. Métricas ficam fora do M6.
 
+## Resultado (parcial, 2026-12-18)
+
+> Seção em construção. A `2a` está fechada; a `2b` e a `2c` dependem da cota semanal do Gemini (ver abaixo). Passos 0b e 1 mergeados (harkness PR 24 e 25; gopher-3d PR 52).
+
+### Plataforma
+WSL2 Ubuntu do Leo, `~/gopher-3d` em `ensaio/kit`, `codex 0.179.0` (ChatGPT Plus), `agy 1.6.0` (Google AI Pro), `gdtoolkit 4.8.0`, `Godot 4.8-stable` Linux headless, `gitleaks`. Nenhum ajuste no `kit` foi necessário para rodar.
+
+### Mudança 2a (`change/001`, gopher-3d PR 53, merge `e28288f` em `ensaio/kit`)
+| Etapa | Agente / modelo | Resultado | Tempo | Custo de lista |
+|---|---|---|---|---|
+| `spec` | `codex` / `gpt-6.3-astra` `medium` | ok | 50,95 s | US$ 0,28 |
+| aprovação humana | Leo | spec aprovada | — | — |
+| `write` | `codex` / `gpt-6.2-sol` `medium` | ok | 99,91 s | US$ 0,11 |
+| `gates` | lint, format, test (gdUnit4 headless, `CI=1`), secrets | passou na 1ª rodada | — | — |
+| `verify` | `agy` / `gemini-4-neon` `medium` | aprovado, 0 achados | 31,25 s | US$ 0,12 |
+| `integrate` | PR 53 aberto e mesclado pelo `kit` em `ensaio/kit` | merged | — | — |
+
+- Total: **US$ 0,51** de lista; `kit advance` após a aprovação levou **3 min 9 s** de relógio. 1 rodada de verificação, 0 reprovações, reserva não acionado, 0 h de espera por cota.
+- Diff fora de `changes/`: `src/sim/colony.gd` (+7), `src/sim/gopher.gd` (+3), `tests/test_colony.gd` (+148/−2), `tests/test_gopher.gd` (+60).
+- Tokens: `openai` 465.550 de entrada (421.544 em cache) e 5.266 de saída; `google` 23.710 de entrada, 3.484 de saída, 3.114 de raciocínio.
+- Como no imagin3d, a intenção era prescritiva (spec já detalhada pelo coordenador), então a `2a` não estressou o laço; ela prova que o `kit` roda no gopher-3d com o par `openai` + `google`.
+
+### Cota semanal do Gemini (achado operacional)
+Leituras de `agy usage --json` (`gemini-weekly`, reset `2026-12-21T14:58:39Z`, compartilhado com o Antigravity):
+
+| Momento (UTC, 18/12) | `gemini-weekly` restante | `gemini-5h` restante |
+|---|---|---|
+| ~13:35 (antes do `kit new`) | 7,14% | 59,94% |
+| ~13:50 (antes do `approve`) | 3,17% | 43,74% |
+| ~13:53 (depois do `verify` da 2a) | 2,17% | 42,73% |
+
+- **Uma verificação da 2a (~27 mil tokens, diff de ~220 linhas) consumiu ~1,0 ponto percentual da cota semanal.**
+- Entre 13:35 e 13:50 a cota semanal caiu ~4 pontos **sem nenhuma chamada do `kit` ao `agy`** (só `spec` no `codex`). A explicação mais provável é o uso interativo do Antigravity (a sessão de coordenação) no mesmo balde. Não foi possível isolar a causa; fica como hipótese.
+- O teto de cota do `kit` lê só a janela de 5 h (C49). Com a semanal quase no fim, o `kit` não para antes: se o `agy` falhar por cota, o reserva (`codex`, `read-only`) verifica e o merge espera a checagem do Gemini (R3, C20), com decisão humana após `fallback_merge_wait_hours = 24`. Isso é o comportamento previsto, não defeito; o ensaio registra que, com assinatura compartilhada entre uso interativo e laço, a semanal é o limite que de fato morde.
+
+### Mudanças 2b e 2c
+Pendentes. Ver [handoff de 2026-12-21](../handoff-2026-12-21.md) para o estado e a decisão de calibração.
+
 ## Perguntas em aberto para o Leo
-- Aprovação explícita dos PRs abertos do Passo 0b (`harkness`) e do Passo 1 (`gopher-3d` -> `ensaio/kit`) para seguir imediatamente ao Passo 2 (`2a`).
+- Rodar a `2b` com a cota semanal restante (aceitando que o merge possa ficar esperando o Gemini até o reset de 21/12) ou adiar.
+- Se a `2c` roda depois do reset com o par `openai` + `google` ou com o par original `anthropic` + `google`, já com o Claude de volta.
